@@ -23,7 +23,7 @@
 	
 	process {
 		($script:acls.Values) | Where-Object Path -Like $Path
-		($script:aclsByCategory.Values) | Where-Object Category -Like $Path
+		($script:aclByCategory.Values) | Where-Object Category -Like $Path
 		$script:aclDefaultOwner | Where-Object Path -Like $Path
 	}
 }

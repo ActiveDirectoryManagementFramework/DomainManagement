@@ -62,6 +62,16 @@
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[bool]
 		$BlockGPInheritance,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$Attributes,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$AttributesResolved,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
 
 		[string[]]
 		$OldNames = @(),
@@ -80,6 +90,9 @@
 			Path               = $Path
 			Optional           = $Optional
 			BlockGPInheritance = $BlockGPInheritance
+			Attributes         = $Attributes | ConvertTo-PSFHashtable
+			AttributesResolved = $AttributesResolved | ConvertTo-PSFHashtable
+			AttributesIgnored  = $AttributesIgnored
 			OldNames           = $OldNames
 			Present            = $Present
 		}

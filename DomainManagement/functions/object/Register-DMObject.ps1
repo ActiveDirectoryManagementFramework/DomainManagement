@@ -1,5 +1,4 @@
-﻿function Register-DMObject
-{
+﻿function Register-DMObject {
 	<#
 	.SYNOPSIS
 		Registers a generic object as the desired state for active directory.
@@ -33,7 +32,7 @@
 		Imports all objects defined in objects.json.
 	#>
 	[CmdletBinding()]
-	Param (
+	param (
 		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
 		[string]
 		$Path,
@@ -51,21 +50,36 @@
 
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[string[]]
-		$AttributesToResolve
+		$AttributesToResolve,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[PSFramework.Utility.TypeTransformationAttribute([string])]
+		[DomainManagement.TriBool]
+		$Present = 'true',
+		
+		[string]
+		$ContextName = '<Undefined>'
 	)
 	
-	process
-	{
+	process {
 		$identity = "CN=$Name,$Path"
+		if ($ObjectClass -eq 'organizationalUnit') { $identity = "OU=$Name,$Path" }
 		if (-not $Name) { $identity = $Path }
 		$script:objects[$identity] = [PSCustomObject]@{
-			PSTypeName = 'DomainManagement.Object'
-			Identity = $identity
-			Path = $Path
-			Name = $Name
-			ObjectClass = $ObjectClass
-			Attributes = ($Attributes | ConvertTo-PSFHashtable)
+			PSTypeName          = 'DomainManagement.Object'
+			Identity            = $identity
+			Path                = $Path
+			Name                = $Name
+			ObjectClass         = $ObjectClass
+			Attributes          = ($Attributes | ConvertTo-PSFHashtable)
 			AttributesToResolve = $AttributesToResolve
+			AttributesIgnored   = $AttributesIgnored
+			Present              = $Present
+			ContextName         = $ContextName
 		}
 	}
 }

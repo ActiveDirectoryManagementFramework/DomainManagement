@@ -1,5 +1,26 @@
 ﻿# Changelog
 
+## 1.10.275 (???)
+
+- Upd: Service Accounts - now supports `AttributesResolved` to support string resolution in custom attributes
+- Upd: Service Accounts - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
+- Upd: Organizational Units - now supports `Attributes` to support custom attributes
+- Upd: Organizational Units - now supports `AttributesResolved` to support string resolution in custom attributes
+- Upd: Organizational Units - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
+- Upd: Groups - now supports `Attributes` to support custom attributes
+- Upd: Groups - now supports `AttributesResolved` to support string resolution in custom attributes
+- Upd: Groups - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
+- Upd: Users - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
+- Upd: Users - `Enabled` now supports the option `CreateDisabled`, where a new user is created disabled, but existing users are considered `Undefined`
+- Upd: Objects - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
+- Upd: Objects - now supports `Present` to support deleting objects or only updating them if present but not create them
+- Upd: Acl - can now define `Ignore` setting, allowing you to ignore specific items by path or category
+- Upd: Acl - can assign Owner to parent object (direct or multiple levels)
+- Fix: Get-Acl - fails to return config settings that define ACLs by object category
+- Fix: Test-DMAcl - fails to resolve Privileged Group Sets when defined by path.
+- Fix: Test-DMAcl - should not prompt for confirmation when running tests
+- Fix: Acl - will no longer consider Group Policy AD Objects
+
 ## 1.10.257 (2026-06-19)
 
 - Upd: ACLs - removed exclusion from considering Containers.

@@ -104,7 +104,13 @@
 			$adObject = Get-ADOrganizationalUnit @parameters -Identity $resolvedDN -Properties Description, nTSecurityDescriptor, gpOptions
 			
 			[System.Collections.ArrayList]$changes = @()
-			Compare-Property -Property Description -Configuration $ouDefinition -ADObject $adObject -Changes $changes -Resolve -AsString -AsUpdate -Type OrganizationalUnit
+			Compare-Property -Property Description -Configuration $ouDefinition -ADObject $adObject -Changes $changes -Resolve -AsString -AsUpdate -Type OrganizationalUnit -Ignore $ouDefinition.AttributesIgnored
+			foreach ($key in $ouDefinition.Attributes.Keys) {
+				Compare-Property -Property $key -Configuration $ouDefinition.Attributes -ADObject $adObject -Changes $changes -Ignore $ouDefinition.AttributesIgnored
+			}
+			foreach ($key in $ouDefinition.AttributesResolved.Keys) {
+				Compare-Property -Property $key -Configuration $ouDefinition.AttributesResolved -ADObject $adObject -Changes $changes -Resolve -Ignore $ouDefinition.AttributesIgnored
+			}
 			$gpInheritIntended = $null, 0
 			if ($ouDefinition.BlockGPInheritance) { $gpInheritIntended = 1 }
 			if ($adObject.gpOptions -notin $gpInheritIntended) {

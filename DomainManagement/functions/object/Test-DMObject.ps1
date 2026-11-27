@@ -47,14 +47,22 @@
 
 			#region Does not exist
 			if (-not (Test-ADObject @parameters -Identity $resolvedPath)) {
+				if ($objectDefinition.Present -in 'Undefined', 'False') { continue }
 				New-TestResult @resultDefaults -Type Create
 				continue
 			}
 			#endregion Does not exist
 
+			#region Exists but should not
+			if ('False' -eq $objectDefinition.Present) {
+				New-TestResult @resultDefaults -Type Delete
+				continue
+			}
+			#endregion Exists but should not
+
 			#region Exists
 			if ($objectDefinition.Attributes.Keys) {
-				try { $adObject = Get-ADObject @parameters -Identity $resolvedPath -Properties ($objectDefinition.Attributes.Keys | Write-Output) }
+				try { $adObject = Get-ADObject @parameters -Identity $resolvedPath -Properties $propertiesNeeded }
 				catch { Stop-PSFFunction -String 'Test-DMObject.ADObject.Access.Error' -StringValues $resolvedPath, ($objectDefinition.Attributes.Keys -join ",") -Continue -ErrorRecord $_ -Tag error, baddata }
 			}
 			else {
@@ -64,7 +72,7 @@
 				
 			[System.Collections.ArrayList]$changes = @()
 			foreach ($propertyName in $objectDefinition.Attributes.Keys) {
-				Compare-Property -Property $propertyName -Configuration $objectDefinition.Attributes -ADObject $adObject -Changes $changes -Resolve:$($objectDefinition.AttributesToResolve -contains $propertyName) -AsUpdate -Type Object
+				Compare-Property -Property $propertyName -Configuration $objectDefinition.Attributes -ADObject $adObject -Changes $changes -Resolve:$($objectDefinition.AttributesToResolve -contains $propertyName) -AsUpdate -Type Object -Ignore $objectDefinition.AttributesIgnored
 			}
 			if ($changes.Count) {
 				New-TestResult @resultDefaults -Type Update -Changed $changes.ToArray() -ADObject $adObject

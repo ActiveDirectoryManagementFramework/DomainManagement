@@ -132,22 +132,22 @@
 			}
 			
 			[System.Collections.ArrayList]$changes = @()
-			Compare-Property -Property DNSHostName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters
-			Compare-Property -Property Description -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString
-			Compare-Property -Property DisplayName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString
+			Compare-Property -Property DNSHostName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -Ignore $serviceAccountDefinition.AttributesIgnored
+			Compare-Property -Property Description -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString -Ignore $serviceAccountDefinition.AttributesIgnored
+			Compare-Property -Property DisplayName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString -Ignore $serviceAccountDefinition.AttributesIgnored
 			if ($adObject.ServicePrincipalName -or $serviceAccountDefinition.ServicePrincipalName) {
-				Compare-Property -Property ServicePrincipalName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters
+				Compare-Property -Property ServicePrincipalName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -Ignore $serviceAccountDefinition.AttributesIgnored
 			}
 			if ($adObject.KerberosEncryptionType[0] -ne $serviceAccountDefinition.KerberosEncryptionType) {
 				$null = $changes.Add('KerberosEncryptionType')
 			}
-            
-			if ($serviceAccountDefinition.Attributes.Count -gt 0) {
-				$attributesObject = [PSCustomObject]$serviceAccountDefinition.Attributes
-				foreach ($key in $serviceAccountDefinition.Attributes.Keys) {
-					Compare-Property -Property $key -Configuration $attributesObject -ADObject $adObject -Changes $changes
-				}
+			foreach ($key in $serviceAccountDefinition.Attributes.Keys) {
+				Compare-Property -Property $key -Configuration $serviceAccountDefinition.Attributes -ADObject $adObject -Changes $changes -Ignore $serviceAccountDefinition.AttributesIgnored
 			}
+			foreach ($key in $serviceAccountDefinition.AttributesResolved.Keys) {
+				Compare-Property -Property $key -Configuration $serviceAccountDefinition.AttributesResolved -ADObject $adObject -Changes $changes -Resolve -Ignore $serviceAccountDefinition.AttributesIgnored
+			}
+			
 			$defaultProperties = 'DNSHostName', 'Description', 'ServicePrincipalName', 'DisplayName'
 			$unresolvedProperties = 'KerberosEncryptionType'
 			$changeObjects = foreach ($change in $changes) {

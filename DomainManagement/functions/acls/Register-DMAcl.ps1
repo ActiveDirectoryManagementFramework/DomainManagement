@@ -27,6 +27,14 @@
 		This makes the rule apply only if the object exists, without triggering errors if it doesn't.
 		It will also ignore access errors on the object.
 
+	.PARAMETER Ignore
+		Which part of the ACL setting to ignore.
+		- None: Both owner and inheritence are applied
+		- Owner: Only inheritance is applied
+		- Inheritance: Only owner is applied
+		- All: Nothing is applied
+		This setting allows ignoring items that cannot be modified (such as Trust objects).
+
 	.PARAMETER DefaultOwner
 		Whether to make this the default owner for objects not specified under either a path or an object category.
 
@@ -64,6 +72,12 @@
 		[Parameter(ValueFromPipelineByPropertyName = $true, ParameterSetName = 'category')]
 		[bool]
 		$Optional = $false,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true, ParameterSetName = 'path')]
+		[Parameter(ValueFromPipelineByPropertyName = $true, ParameterSetName = 'category')]
+		[ValidateSet('None', 'Owner', 'Inheritance', 'All')]
+		[string]
+		$Ignore = 'None',
 
 		[Parameter(ParameterSetName = 'DefaultOwner')]
 		[switch]
@@ -81,6 +95,7 @@
 					Owner         = $Owner
 					NoInheritance = $NoInheritance
 					Optional      = $Optional
+					Ignore        = $Ignore
 					ContextName   = $ContextName
 				}
 			}
@@ -91,6 +106,7 @@
 					Owner         = $Owner
 					NoInheritance = $NoInheritance
 					Optional      = $Optional
+					Ignore        = $Ignore
 					ContextName   = $ContextName
 				}
 			}
@@ -102,6 +118,7 @@
 						Owner         = $Owner
 						NoInheritance = $false
 						Optional      = $null
+						Ignore        = 'None'
 						ContextName   = $ContextName
 					})
 			}

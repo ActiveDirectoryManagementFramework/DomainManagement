@@ -1,5 +1,5 @@
 ﻿function Invoke-DMServiceAccount {
-<#
+	<#
 	.SYNOPSIS
 		Applies the desired state of Service Accounts to the target domain.
 	
@@ -70,7 +70,7 @@
 		}
 		
 		function New-ServiceAccount {
-			[Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions", "")]
+			[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
 			[CmdletBinding()]
 			param (
 				$TestItem,
@@ -86,15 +86,25 @@
 			
 			$newParam = $Parameters.Clone()
 			$newParam += @{
-				Name = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$'
-				SamAccountName = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$' | Add-String '' '$'
-				DNSHostName = $TestItem.Configuration.DNSHostName | Resolve-String @parameters
-				Description = $TestItem.Configuration.Description | Resolve-String @parameters
-                KerberosEncryptionType = $TestItem.Configuration.KerberosEncryptionType
+				Name                   = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$'
+				SamAccountName         = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$' | Add-String '' '$'
+				DNSHostName            = $TestItem.Configuration.DNSHostName | Resolve-String @parameters
+				Description            = $TestItem.Configuration.Description | Resolve-String @parameters
+				KerberosEncryptionType = $TestItem.Configuration.KerberosEncryptionType
 			}
 			if ($TestItem.Configuration.ServicePrincipalName) { $newParam.ServicePrincipalNames = $TestItem.Configuration.ServicePrincipalName | Resolve-String @parameters }
 			if ($TestItem.Configuration.DisplayName) { $newParam.DisplayName = $TestItem.Configuration.DisplayName | Resolve-String @parameters }
-			if ($TestItem.Configuration.Attributes) { $newParam.OtherAttributes = $TestItem.Configuration.Attributes | ConvertTo-PSFHashtable }
+			if ($TestItem.Configuration.Attributes -or $TestItem.Configuration.Attributes) {
+				$attributes = @{}
+
+				foreach ($key in $TestItem.Configuration.Attributes.Keys) {
+					$attributes[$key] = $TestItem.Configuration.Attributes.$key
+				}
+				foreach ($key in $TestItem.Configuration.AttributesResolved.Keys) {
+					$attributes[$key] = Resolve-String -Text $TestItem.Configuration.AttributesResolved.$key
+				}
+				$newParam.OtherAttributes = $attributes
+			}
 			
 			#region Calculate desired principals
 			$desiredPrincipals = @()
@@ -152,7 +162,7 @@
 		}
 		
 		function Set-ServiceAccount {
-            [Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions", "")]
+			[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
 			[CmdletBinding()]
 			param (
 				$TestItem,
@@ -204,57 +214,48 @@
 			}
 			
 			switch ($testItem.Type) {
-				'Delete'
-				{
+				'Delete' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Deleting' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						Remove-ADServiceAccount @parameters -Identity $testItem.ADObject.SamAccountName -ErrorAction Stop -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'Create'
-				{
+				'Create' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Creating' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						New-ServiceAccount -TestItem $testItem -Parameters $parameters -Categories $categories
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'Update'
-				{
+				'Update' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Updating' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						Set-ServiceAccount -TestItem $testItem -Parameters $parameters
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'PrincipalUpdate'
-				{
+				'PrincipalUpdate' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.UpdatingPrincipal' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						$principals = ($testItem.Changed | Where-Object Type -EQ Update).New
 						Set-ADServiceAccount @parameters -Identity $testItem.ADObject.ObjectGuid -PrincipalsAllowedToRetrieveManagedPassword $principals
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'Move'
-				{
+				'Move' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Moving' -ActionStringValues $testItem.Identity, $testItem.Changed.New -Target $testItem.Identity -ScriptBlock {
 						Move-ADObject @parameters -Identity $testItem.ADObject.ObjectGuid -TargetPath $testItem.Changed.New -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'Rename'
-				{
+				'Rename' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Renaming' -ActionStringValues $testItem.Identity, $testItem.Changed.New -Target $testItem.Identity -ScriptBlock {
 						Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGuid -NewName $testItem.Changed.New -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-                'RenameSam'
-                {
-                    Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.RenamingSam' -ActionStringValues $testItem.Identity, $testItem.ADObject.SamAccountName -Target $testItem.Identity -ScriptBlock {
+				'RenameSam' {
+					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.RenamingSam' -ActionStringValues $testItem.Identity, $testItem.ADObject.SamAccountName -Target $testItem.Identity -ScriptBlock {
 						Set-ADObject @parameters -Identity $testItem.ADObject.ObjectGuid -Replace @{ samAccountName = $testItem.Identity } -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
-                }
-				'Enable'
-				{
+				}
+				'Enable' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Enabling' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						Enable-ADAccount @parameters -Identity $testItem.ADObject.ObjectGuid -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
-				'Disable'
-				{
+				'Disable' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Disabling' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
 						Disable-ADAccount @parameters -Identity $testItem.ADObject.ObjectGuid -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
