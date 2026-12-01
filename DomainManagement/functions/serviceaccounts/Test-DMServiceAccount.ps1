@@ -28,41 +28,6 @@
 	)
 	
 	begin {
-		#region Utility Functions
-		function New-Change {
-			[Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSUseShouldProcessForStateChangingFunctions", "")]
-			[CmdletBinding()]
-			param (
-				$Identity,
-				
-				$Type,
-				
-				$Property,
-				
-				$Previous,
-				
-				$NewValue
-			)
-			
-			$object = [pscustomobject]@{
-				PSTypeName = 'DomainManagement.Change.ServiceAccount'
-				Identity   = $Identity
-				Type       = $Type
-				Property   = $Property
-				Old        = $Previous
-				New        = $NewValue
-			}
-			Add-Member -InputObject $object -MemberType ScriptMethod -Name ToString -Value {
-				switch ($this.Type) {
-					'Create' { "Create: $($this.Identity)" }
-					'Delete' { "Delete: $($this.Identity)" }
-					# Move, Rename, Update
-					default { "$($this.Type): $($this.Old) -> $($this.New)" }
-				}
-			} -Force -PassThru
-		}
-		#endregion Utility Functions
-		
 		$parameters = $PSBoundParameters | ConvertTo-PSFHashtable -Include Server, Credential
 		$parameters['Debug'] = $false
 		Assert-ADConnection @parameters -Cmdlet $PSCmdlet
@@ -110,63 +75,67 @@
 				# .Present is of type TriBool, so itself would be $true for both 'true' and 'undefined' cases,
 				# and we do not want to create if undefined
 				if ($serviceAccountDefinition.Present -eq 'true') {
-					New-TestResult -Type Create @resultDefaults (New-Change -Identity $resolvedName -Type Create)
+					New-TestResult -Type Create @resultDefaults (New-Change -Identity $resolvedName -Type ServiceAccount -Property Exists -NewValue $true -OldValue $false)
 				}
 				continue
 			}
 			$resultDefaults.ADObject = $adObject
 			
 			if (-not $serviceAccountDefinition.Present) {
-				New-TestResult -Type Delete @resultDefaults -Changed (New-Change -Identity $adObject.SamAccountName -Type Delete)
+				New-TestResult -Type Delete @resultDefaults -Changed (New-Change -Identity $resolvedName -Type ServiceAccount -Property Exists -NewValue $false -OldValue $true)
 				continue
 			}
 			
 			#region Compare Common Properties
 			$parentPath = $adObject.DistinguishedName -split ",", 2 | Select-Object -Last 1
 			if ($parentPath -ne $resolvedPath) {
-				New-TestResult -Type Move @resultDefaults -Changed (New-Change -Type Move -Property 'Path' -Previous $parentPath -NewValue $resolvedPath -Identity $resolvedName)
+				New-TestResult -Type Move @resultDefaults -Changed (New-Change -Type ServiceAccount -Property 'Path' -OldValue $parentPath -NewValue $resolvedPath -Identity $resolvedName)
 			}
 			
 			if ($adObject.Name -ne $resolvedName) {
-				New-TestResult -Type Rename @resultDefaults -Changed (New-Change -Type Rename -Property 'Name' -Previous $adObject.Name -NewValue $resolvedName -Identity $resolvedName)
+				New-TestResult -Type Rename @resultDefaults -Changed (New-Change -Type ServiceAccount -Property 'Name' -OldValue $adObject.Name -NewValue $resolvedName -Identity $resolvedName)
 			}
 			
 			[System.Collections.ArrayList]$changes = @()
-			Compare-Property -Property DNSHostName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -Ignore $serviceAccountDefinition.AttributesIgnored
-			Compare-Property -Property Description -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString -Ignore $serviceAccountDefinition.AttributesIgnored
-			Compare-Property -Property DisplayName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -AsString -Ignore $serviceAccountDefinition.AttributesIgnored
+			$common = @{
+				Configuration = $serviceAccountDefinition
+				Type = 'ServiceAccount'
+				ADObject = $adObject
+				Changes = $changes
+				Parameters = $parameters
+				Ignore = $serviceAccountDefinition.AttributesIgnored
+				AsUpdate = $true
+			}
+			Compare-Property @common -Property DNSHostName -Resolve
+			Compare-Property @common -Property Description -Resolve -AsString
+			Compare-Property @common -Property DisplayName -Resolve -AsString
 			if ($adObject.ServicePrincipalName -or $serviceAccountDefinition.ServicePrincipalName) {
-				Compare-Property -Property ServicePrincipalName -Configuration $serviceAccountDefinition -ADObject $adObject -Changes $changes -Resolve -Parameters $parameters -Ignore $serviceAccountDefinition.AttributesIgnored
+				Compare-Property @common -Property ServicePrincipalName -Resolve
 			}
 			if ($adObject.KerberosEncryptionType[0] -ne $serviceAccountDefinition.KerberosEncryptionType) {
-				$null = $changes.Add('KerberosEncryptionType')
+				$null = $changes.Add((New-Change -Type 'ServiceAccount' -Property KerberosEncryptionType -OldValue $adObject.KerberosEncryptionType[0] -NewValue $serviceAccountDefinition.KerberosEncryptionType -Identity $adObject))
 			}
+			$common.Configuration = $serviceAccountDefinition.Attributes
 			foreach ($key in $serviceAccountDefinition.Attributes.Keys) {
-				Compare-Property -Property $key -Configuration $serviceAccountDefinition.Attributes -ADObject $adObject -Changes $changes -Ignore $serviceAccountDefinition.AttributesIgnored
+				Compare-Property @common -Property $key
 			}
+			$common.Configuration = $serviceAccountDefinition.AttributesResolved
 			foreach ($key in $serviceAccountDefinition.AttributesResolved.Keys) {
-				Compare-Property -Property $key -Configuration $serviceAccountDefinition.AttributesResolved -ADObject $adObject -Changes $changes -Resolve -Ignore $serviceAccountDefinition.AttributesIgnored
+				Compare-Property @common -Property $key -Resolve
 			}
 			
-			$defaultProperties = 'DNSHostName', 'Description', 'ServicePrincipalName', 'DisplayName'
-			$unresolvedProperties = 'KerberosEncryptionType'
-			$changeObjects = foreach ($change in $changes) {
-				if ($change -in $defaultProperties) { New-Change -Type Update -Property $change -Previous $adObject.$change -NewValue ($serviceAccountDefinition.$change | Resolve-String @parameters) -Identity $resolvedName }
-				elseif ($change -in $unresolvedProperties) { New-Change -Type Update -Property $change -Previous $adObject.$change -NewValue $serviceAccountDefinition.$change -Identity $resolvedName }
-				else { New-Change -Type Update -Property $change -Previous $adObject.$change -NewValue $attributesObject.$change -Identity $resolvedName }
-			}
 			if ($changes) {
-				New-TestResult -Type Update @resultDefaults -Changed $changeObjects
+				New-TestResult -Type Update @resultDefaults -Changed $changes
 			}
 			#endregion Compare Common Properties
 			
 			#region Enabled
 			if ($serviceAccountDefinition.Enabled -ne 'Undefined') {
 				if ($adObject.Enabled -and -not $serviceAccountDefinition.Enabled) {
-					New-TestResult -Type Disable @resultDefaults -Changed (New-Change -Type Disable -Property Enabled -Previous $true -NewValue $false -Identity $resolvedName)
+					New-TestResult -Type Disable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $true -NewValue $false -Identity $resolvedName)
 				}
 				if (-not $adObject.Enabled -and $serviceAccountDefinition.Enabled) {
-					New-TestResult -Type Enable @resultDefaults -Changed (New-Change -Type Enable -Property Enabled -Previous $false -NewValue $true -Identity $resolvedName)
+					New-TestResult -Type Enable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $false -NewValue $true -Identity $resolvedName)
 				}
 			}
 			#endregion Enabled
@@ -227,15 +196,15 @@
 			$principalChanges = @()
 			foreach ($principal in $currentPrincipals) {
 				if ($principal -in $desiredPrincipals) { continue }
-				$principalChanges += New-Change -Type Remove -Property Principal -Previous $principal -Identity $resolvedName
+				$principalChanges += New-Change -Type ServiceAccount -Property Principal -OldValue $principal -Identity $resolvedName -DisplayCode { 'Remove: {0}' -f $this.Old }
 			}
 			foreach ($principal in $desiredPrincipals) {
 				if ($principal -in $currentPrincipals) { continue }
-				$principalChanges += New-Change -Type Add -Property Principal -NewValue $principal -Identity $resolvedName
+				$principalChanges += New-Change -Type ServiceAccount -Property Principal -NewValue $principal -Identity $resolvedName -DisplayCode { 'Add: {0}' -f $this.New }
 			}
 			if (-not $principalChanges) { continue }
 			
-			$principalChanges += New-Change -Type Update -Property Principal -Previous $currentPrincipals -NewValue $desiredPrincipals -Identity $resolvedName
+			$principalChanges += New-Change -Type ServiceAccount -Property Principals -OldValue $currentPrincipals -NewValue $desiredPrincipals -Identity $resolvedName
 			New-TestResult -Type PrincipalUpdate @resultDefaults -Changed $principalChanges
 			#endregion PrincipalsAllowedToRetrieveManagedPassword
 		}

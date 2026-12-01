@@ -94,7 +94,7 @@
 			}
 			if ($TestItem.Configuration.ServicePrincipalName) { $newParam.ServicePrincipalNames = $TestItem.Configuration.ServicePrincipalName | Resolve-String @parameters }
 			if ($TestItem.Configuration.DisplayName) { $newParam.DisplayName = $TestItem.Configuration.DisplayName | Resolve-String @parameters }
-			if ($TestItem.Configuration.Attributes -or $TestItem.Configuration.Attributes) {
+			if ($TestItem.Configuration.Attributes.Count -or $TestItem.Configuration.AttributesResolved.Count) {
 				$attributes = @{}
 
 				foreach ($key in $TestItem.Configuration.Attributes.Keys) {
@@ -231,7 +231,7 @@
 				}
 				'PrincipalUpdate' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.UpdatingPrincipal' -ActionStringValues $testItem.Identity -Target $testItem.Identity -ScriptBlock {
-						$principals = ($testItem.Changed | Where-Object Type -EQ Update).New
+						$principals = ($testItem.Changed | Where-Object Property -EQ Principals).New
 						Set-ADServiceAccount @parameters -Identity $testItem.ADObject.ObjectGuid -PrincipalsAllowedToRetrieveManagedPassword $principals
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
