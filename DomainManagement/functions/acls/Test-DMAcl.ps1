@@ -82,6 +82,7 @@
 			if ($Category.Ignore -ne 'Owner') {
 				# Ensure Owner Name is present - may not always resolve
 				$ownerSID = $aclObject.GetOwner([System.Security.Principal.SecurityIdentifier])
+				$intendedOwner = $null
 				$simpleOwner = $true
 				if ($Category.Owner -match '^__.+__$') {
 					$simpleOwner = $false
@@ -92,6 +93,7 @@
 				elseif ($Category.Owner -match '^<Parent(-(?<steps>\d+)){0,1}>$') {
 					$steps = 1
 					if ($matches.steps -as [int]) { $steps = $matches.steps -as [int] }
+					$effectiveSteps = $steps
 
 					$path = $ADObject.DistinguishedName
 					while ($steps -gt 0) {
@@ -99,18 +101,18 @@
 						$steps--
 					}
 					if (-not $path -or $path -match '^DC=') {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.NoParent' -StringValues $ADObject.DistinguishedName, $matches.steps -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.NoParent' -StringValues $ADObject.DistinguishedName, $effectiveSteps -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
-					try { $intendedOwner = Get-ADObject @parameters -Identity $path -Properties ObjectSID }
+					try { $intendedOwner = Get-ADObject @parameters -Identity $path -Properties ObjectSID, SamAccountName }
 					catch {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNotFound' -StringValues $ADObject.DistinguishedName, $matches.steps, $path -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNotFound' -StringValues $ADObject.DistinguishedName, $effectiveSteps, $path -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
 					if (-not $intendedOwner.ObjectSID) {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNoPrincipal' -StringValues $ADObject.DistinguishedName, $matches.steps, $path -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNoPrincipal' -StringValues $ADObject.DistinguishedName, $effectiveSteps, $path -Target $ADObject -Data @{ Path = $path; Category = $Category } -FunctionName Get-DMAcl
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
@@ -120,14 +122,23 @@
 					$configuredSID = $Category.Owner | Resolve-String | Convert-AdcPrincipal @parameters -OutputType SID
 				}
 
+				$changeData = @{
+					Identity = $ADObject.DistinguishedName
+					Type     = 'Owner'
+					OldValue = $aclObject.Owner
+					OldSID   = $ownerSID
+				}
+
 				if ($simpleOwner) {
 					if ("$ownerSID" -ne "$configuredSID") {
-						$null = $changes.Add((New-Change -Identity $resolvedPath -Type Owner -OldValue $aclObject.Owner -NewValue ($Category.Owner | Resolve-String) -OldSID $ownerSID -NewSID $configuredSID))
+						$newName = $Category.Owner | Resolve-String
+						if ($intendedOwner.SamAccountName) { $newName = $intendedOwner.SamAccountName }
+						$null = $changes.Add((New-Change @changeData -NewValue $newName -NewSID $configuredSID))
 					}
 				}
 				else {
 					if ("$ownerSID" -notin $ownerSet.SIDs) {
-						$null = $changes.Add((New-Change -Identity $resolvedPath -Type Owner -OldValue $aclObject.Owner -NewValue ($Category.Owner | Resolve-String) -OldSID $ownerSID -NewSID $ownerSet.DefaultSID))
+						$null = $changes.Add((New-Change @changeData -NewValue ($Category.Owner | Resolve-String) -NewSID $ownerSet.DefaultSID))
 					}
 				}
 			}
@@ -188,6 +199,7 @@
 				# Ensure Owner Name is present - may not always resolve
 				$ownerSID = $aclObject.GetOwner([System.Security.Principal.SecurityIdentifier])
 				$simpleOwner = $true
+				$intendedOwner = $null
 				if ($aclDefinition.Owner -match '^__.+__$') {
 					$simpleOwner = $false
 					Invoke-PSFProtectedCommand -ActionString 'Test-DMAcl.ResolveOwner' -ActionStringValues $aclDefinition.Owner.Trim('_'), $resolvedPath -Target $aclDefinition -ScriptBlock {
@@ -197,6 +209,7 @@
 				elseif ($aclDefinition.Owner -match '^<Parent(-(?<steps>\d+)){0,1}>$') {
 					$steps = 1
 					if ($matches.steps -as [int]) { $steps = $matches.steps -as [int] }
+					$effectiveSteps = $steps
 
 					$path = $resolvedPath
 					while ($steps -gt 0) {
@@ -204,18 +217,18 @@
 						$steps--
 					}
 					if (-not $path -or $path -match '^DC=') {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.NoParent' -StringValues $resolvedPath, $matches.steps -Target $aclDefinition -Data @{ Path = $path }
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.NoParent' -StringValues $resolvedPath, $effectiveSteps -Target $aclDefinition -Data @{ Path = $path }
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
-					try { $intendedOwner = Get-ADObject @parameters -Identity $path -Properties ObjectSID }
+					try { $intendedOwner = Get-ADObject @parameters -Identity $path -Properties ObjectSID, SamAccountName }
 					catch {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNotFound' -StringValues $resolvedPath, $matches.steps, $path -Target $aclDefinition -Data @{ Path = $path }
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNotFound' -StringValues $resolvedPath, $effectiveSteps, $path -Target $aclDefinition -Data @{ Path = $path }
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
 					if (-not $intendedOwner.ObjectSID) {
-						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNoPrincipal' -StringValues $resolvedPath, $matches.steps, $path -Target $aclDefinition -Data @{ Path = $path }
+						Write-PSFMessage -Level Warning -String 'Test-DMAcl.Error.ParentNoPrincipal' -StringValues $resolvedPath, $effectiveSteps, $path -Target $aclDefinition -Data @{ Path = $path }
 						New-TestResult @resultDefaults -Type BadOwner
 						continue
 					}
@@ -225,14 +238,23 @@
 					$configuredSID = $aclDefinition.Owner | Resolve-String | Convert-AdcPrincipal @parameters -OutputType SID
 				}
 
+				$changeData = @{
+					Identity = $resolvedPath
+					Type     = 'Owner'
+					OldValue = $aclObject.Owner
+					OldSID   = $ownerSID
+				}
+
 				if ($simpleOwner) {
 					if ("$ownerSID" -ne "$configuredSID") {
-						$null = $changes.Add((New-Change -Identity $resolvedPath -Type Owner -OldValue $aclObject.Owner -NewValue ($aclDefinition.Owner | Resolve-String) -OldSID $ownerSID -NewSID $configuredSID))
+						$newName = $aclDefinition.Owner | Resolve-String
+						if ($intendedOwner.SamAccountName) { $newName = $intendedOwner.SamAccountName }
+						$null = $changes.Add((New-Change @changeData -NewValue $newName -NewSID $configuredSID))
 					}
 				}
 				else {
 					if ("$ownerSID" -notin $ownerSet.SIDs) {
-						$null = $changes.Add((New-Change -Identity $resolvedPath -Type Owner -OldValue $aclObject.Owner -NewValue ($aclDefinition.Owner | Resolve-String) -OldSID $ownerSID -NewSID $ownerSet.DefaultSID))
+						$null = $changes.Add((New-Change @changeData -NewValue ($aclDefinition.Owner | Resolve-String) -NewSID $ownerSet.DefaultSID))
 					}
 				}
 			}
