@@ -61,6 +61,10 @@
 			#endregion Exists but should not
 
 			#region Exists
+			$propertiesNeeded = @()
+			if ($objectDefinition.Attributes) { $propertiesNeeded += $objectDefinition.Attributes.Keys }
+			if ($objectDefinition.AttributesResolved) { $propertiesNeeded += $objectDefinition.AttributesResolved.Keys }
+
 			if ($objectDefinition.Attributes.Keys) {
 				try { $adObject = Get-ADObject @parameters -Identity $resolvedPath -Properties $propertiesNeeded }
 				catch { Stop-PSFFunction -String 'Test-DMObject.ADObject.Access.Error' -StringValues $resolvedPath, ($objectDefinition.Attributes.Keys -join ",") -Continue -ErrorRecord $_ -Tag error, baddata }
