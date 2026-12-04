@@ -101,6 +101,11 @@
 						Set-ADObject @setParam -ErrorAction Stop -Confirm:$false
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 				}
+				'Delete' {
+					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMObject.Object.Delete' -ActionStringValues $testItem.Identity -Target $testItem -ScriptBlock {
+						Remove-ADObject -Identity $testItem.ADObject.ObjectGUID -ErrorAction Stop -Confirm:$false
+					} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
+				}
 			}
 		}
 	}

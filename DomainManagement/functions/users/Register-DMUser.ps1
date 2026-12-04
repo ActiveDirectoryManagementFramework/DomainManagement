@@ -56,8 +56,12 @@
 		Can be any attribute available to users, but some data types may not work out as intended.
 		Subject to string insertion.
 
+	.PARAMETER AttributesIgnored
+		Attributes that new objects may be deployed with (if specified), but that will not be tested for on existing objects.
+
 	.PARAMETER Enabled
 		Whether the user object should be enabled or disabled.
+		The option 'CreateDisabled' creates the user in a disabled state, but treats it as 'Undefined' for existing users.
 		Defaults to: Undefined
 
 	.PARAMETER Optional
@@ -126,10 +130,14 @@
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[hashtable]
 		$AttributesResolved,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
 
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
-		[PSFramework.Utility.TypeTransformationAttribute([string])]
-		[DomainManagement.TriBool]
+		[ValidateSet('Undefined', 'True', 'False', 'CreateDisabled')]
+		[string]
 		$Enabled = 'Undefined',
 
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
@@ -163,6 +171,7 @@
 			Path                 = $Path
 			Attributes           = $Attributes
 			AttributesResolved   = $AttributesResolved
+			AttributesIgnored    = $AttributesIgnored
 			Enabled              = $Enabled
 			Optional             = $Optional
 			OldNames             = $OldNames

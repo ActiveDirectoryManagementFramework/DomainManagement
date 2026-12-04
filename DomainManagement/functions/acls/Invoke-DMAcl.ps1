@@ -86,7 +86,7 @@
 				'Update' {
 					if ($testItem.Changed.Type -contains 'Owner') {
 						Invoke-PSFProtectedCommand -ActionString 'Invoke-DMAcl.UpdatingOwner' -ActionStringValues ($testItem.Configuration.Owner | Resolve-String) -Target $testItem -ScriptBlock {
-							Set-AdsOwner @parameters -Path $testItem.Identity -Identity (Convert-AdcPrincipal @parameters -Name ($testItem.Configuration.Owner | Resolve-String)) -EnableException -Confirm:$false
+							Set-AdsOwner @parameters -Path $testItem.Identity -Identity ($testItem.Changed | Where-Object Type -eq 'Owner').NewSID -EnableException -Confirm:$false
 						} -EnableException $EnableException.ToBool() -PSCmdlet $PSCmdlet -Continue
 					}
 					if ($testItem.Changed.Type -contains 'NoInheritance') {

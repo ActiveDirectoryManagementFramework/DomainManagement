@@ -110,6 +110,7 @@
 	
 	'Invoke-DMObject.Object.Change'                                     = 'Updating the properties {0}' # ($testItem.Changed.Property -join ", ")
 	'Invoke-DMObject.Object.Create'                                     = 'Creating {0} object in {1}' # $testItem.Configuration.ObjectClass, $testItem.Identity
+	'Invoke-DMObject.Object.Delete'                                     = 'Deleting object {0}' # $testItem.Identity
 	
 	'Invoke-DMOrganizationalUnit.OU.Create'                             = 'Creating organizational unit' # 
 	'Invoke-DMOrganizationalUnit.OU.Create.OUExistsNot'                 = 'Cannot create OU {1}, parent OU does not exist: {0}' # $targetOU, $testItem.Identity
@@ -179,6 +180,9 @@
 	'Test-DMAccessRule.Parallel.Error'                                  = 'Failed to process {0}' # $fail.ADObject
 	
 	'Test-DMAcl.ADObjectNotFound'                                       = 'The target object could not be found: {0}' # $resolvedPath
+	'Test-DMAcl.Error.NoParent'                                         = 'Error resolving parent of {0} for owner resolution: {1} steps above does not resolve to an object!' # $ADObject.DistinguishedName, $effectiveSteps
+	'Test-DMAcl.Error.ParentNoPrincipal'                                = 'Error resolving parent of {0} for owner resolution: {1} steps above resolved to {2}, which is no security principal' # $ADObject.DistinguishedName, $effectiveSteps, $path
+	'Test-DMAcl.Error.ParentNotFound'                                   = 'Error resolving parent of {0} for owner resolution: {1} staps above resolved to {2}, which could not be found! This usually implies an invalid Path' # $ADObject.DistinguishedName, $effectiveSteps, $path
 	'Test-DMAcl.NoAccess'                                               = 'Failed to access Acl on {0}' # $resolvedPath
 	'Test-DMAcl.ResolveOwner'                                           = 'Resolving acceptable owners via Privileged Group Set {0} for object {1}' # $Category.Owner.Trim('_'),$ADObject.DistinguishedName
 	
