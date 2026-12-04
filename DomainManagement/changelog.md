@@ -1,6 +1,6 @@
 ﻿# Changelog
 
-## 1.10.275 (???)
+## 1.10.275 (2026-12-04)
 
 - Upd: Service Accounts - now supports `AttributesResolved` to support string resolution in custom attributes
 - Upd: Service Accounts - now supports `AttributesIgnored` to support exempting attributes from updates after deployment
