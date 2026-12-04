@@ -43,6 +43,9 @@
 	.PARAMETER NullValue
 		In case the AD Object is of value $null, what value should be used for the comparison?
 		This enables simple comparisons where a $null value maps to a default value.
+
+	.PARAMETER Ignore
+		Properties to ignore.
 	
 	.EXAMPLE
 		PS C:\> Compare-Property -Property Description -Configuration $ouDefinition -ADObject $adObject -Changes $changes -Resolve
@@ -88,13 +91,21 @@
 		$Type = 'Unknown',
 
 		[object]
-		$NullValue = $null
+		$NullValue = $null,
+
+		[AllowEmptyCollection()]
+		[AllowNull()]
+		[string[]]
+		$Ignore
 	)
 	
 	begin {
 		if (-not $ADProperty) { $ADProperty = $Property }
 	}
 	process {
+		# If we ignore the property for this setting: Skip
+		if ($Ignore -and $Property -in $Ignore) { return }
+
 		$param = @{
 			Property = $Property
 			Identity = $ADObject.DistinguishedName

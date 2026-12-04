@@ -31,6 +31,19 @@
 		Whether the group should be a security group or a distribution group.
 		Defaults to security.
 
+	.PARAMETER Attributes
+		Additional attributes that should be applied to the group.
+		Can be any attribute available to groups, but some data types may not work out as intended.
+		NOT Subject to string insertion.
+
+	.PARAMETER AttributesResolved
+		Additional attributes that should be applied to the group.
+		Can be any attribute available to groups, but some data types may not work out as intended.
+		Subject to string insertion.
+
+	.PARAMETER AttributesIgnored
+		Attributes that new objects may be deployed with (if specified), but that will not be tested for on existing objects.
+
 	.PARAMETER OldNames
 		Previous names the group used to have.
 		By specifying this name, groups will be renamed if still using an old name.
@@ -84,6 +97,18 @@
 		$Category = 'Security',
 
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[hashtable]
+		$Attributes,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[hashtable]
+		$AttributesResolved,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
+
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[string[]]
 		$OldNames = @(),
 
@@ -100,17 +125,20 @@
 	
 	process {
 		$script:groups[$Name] = [PSCustomObject]@{
-			PSTypeName     = 'DomainManagement.Group'
-			Name           = $Name
-			SamAccountName = $(if ($SamAccountName) { $SamAccountName } else { $Name })
-			Path           = $Path
-			Description    = $Description
-			Scope          = $Scope
-			Category       = $Category
-			OldNames       = $OldNames
-			Present        = $Present
-			Optional       = $Optional
-			ContextName    = $ContextName
+			PSTypeName         = 'DomainManagement.Group'
+			Name               = $Name
+			SamAccountName     = $(if ($SamAccountName) { $SamAccountName } else { $Name })
+			Path               = $Path
+			Description        = $Description
+			Scope              = $Scope
+			Category           = $Category
+			Attributes         = $Attributes
+			AttributesResolved = $AttributesResolved
+			AttributesIgnored  = $AttributesIgnored
+			OldNames           = $OldNames
+			Present            = $Present
+			Optional           = $Optional
+			ContextName        = $ContextName
 		}
 	}
 }

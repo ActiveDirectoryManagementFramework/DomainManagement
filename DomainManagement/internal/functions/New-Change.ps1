@@ -22,6 +22,10 @@
 	
 	.PARAMETER Type
 		The object/component type of the object being changed
+
+	.PARAMETER DisplayCode
+		The Code to use to display the change as a property.
+		Defaults to "<PropertyName> -> <NewValue>"
 	
 	.EXAMPLE
 		PS C:\> New-Change -Property Path -OldValue $adObject.DistinguishedName -NewValue $path -Identity $adObject -Type Object
@@ -43,7 +47,10 @@
 		$Identity,
 		
 		[string]
-		$Type = 'Unknown'
+		$Type = 'Unknown',
+
+		[scriptblock]
+		$DisplayCode = { '{0} -> {1}' -f $this.Property, $this.New }
 	)
 
 	$change = [PSCustomObject]@{
@@ -53,5 +60,5 @@
 		New        = $NewValue
 		Identity   = $Identity
 	}
-	Add-Member -InputObject $change -MemberType ScriptMethod -Name ToString -Value { '{0} -> {1}' -f $this.Property, $this.New } -Force -PassThru
+	Add-Member -InputObject $change -MemberType ScriptMethod -Name ToString -Value $DisplayCode -Force -PassThru
 }

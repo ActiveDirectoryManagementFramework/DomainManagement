@@ -78,13 +78,13 @@
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Create' -Target $testItem -ScriptBlock {
 						$newParameters = $parameters.Clone()
 						$newParameters += @{
-							Name = (Resolve-String -Text $testItem.Configuration.SamAccountName @parameters)
-							SamAccountName = (Resolve-String -Text $testItem.Configuration.SamAccountName @parameters)
-							UserPrincipalName = (Resolve-String -Text $testItem.Configuration.UserPrincipalName @parameters)
+							Name = Resolve-String -Text $testItem.Configuration.SamAccountName @parameters
+							SamAccountName = Resolve-String -Text $testItem.Configuration.SamAccountName @parameters
+							UserPrincipalName = Resolve-String -Text $testItem.Configuration.UserPrincipalName @parameters
 							PasswordNeverExpires = $testItem.Configuration.PasswordNeverExpires
 							Path = $targetOU
-							AccountPassword = (New-Password -Length 128 -AsSecureString)
-							Enabled = $testItem.Configuration.Enabled # Both True and Undefined will result in $true
+							AccountPassword = New-Password -Length 128 -AsSecureString
+							Enabled = $testItem.Configuration.Enabled -in 'True', 'Undefined' # Both True and Undefined will result in $true
 							Confirm = $false
 						}
 						if ($testItem.Configuration.Description) { $newParameters['Description'] = Resolve-String -Text $testItem.Configuration.Description @parameters }

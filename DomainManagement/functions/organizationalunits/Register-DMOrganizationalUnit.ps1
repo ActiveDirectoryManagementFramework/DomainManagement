@@ -25,6 +25,19 @@
 	.PARAMETER BlockGPInheritance
 		Whether GP Inheritance should be blocked on this OU.
 		By default, Group Policy Inheritance is enabled.
+
+	.PARAMETER Attributes
+		Additional attributes that should be applied to the OU.
+		Can be any attribute available to OUs, but some data types may not work out as intended.
+		NOT Subject to string insertion.
+
+	.PARAMETER AttributesResolved
+		Additional attributes that should be applied to the OU.
+		Can be any attribute available to OUs, but some data types may not work out as intended.
+		Subject to string insertion.
+
+	.PARAMETER AttributesIgnored
+		Attributes that new objects may be deployed with (if specified), but that will not be tested for on existing objects.
 	
 	.PARAMETER OldNames
 		Previous names the OU had.
@@ -34,6 +47,11 @@
 	.PARAMETER Present
 		Whether the OU should be present.
 		Defaults to $true
+
+	.PARAMETER ContextName
+		The name of the context defining the setting.
+		This allows determining the configuration set that provided this setting.
+		Used by the ADMF, available to any other configuration management solution.
 	
 	.EXAMPLE
 		PS C:\> Get-Content .\organizationalUnits.json | ConvertFrom-Json | Write-Output | Register-DMOrganizationalUnit
@@ -62,12 +80,25 @@
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[bool]
 		$BlockGPInheritance,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$Attributes,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$AttributesResolved,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
 
 		[string[]]
 		$OldNames = @(),
 
 		[bool]
-		$Present = $true
+		$Present = $true,
+		
+		[string]
+		$ContextName = '<Undefined>'
 	)
 	
 	process {
@@ -80,8 +111,12 @@
 			Path               = $Path
 			Optional           = $Optional
 			BlockGPInheritance = $BlockGPInheritance
+			Attributes         = $Attributes | ConvertTo-PSFHashtable
+			AttributesResolved = $AttributesResolved | ConvertTo-PSFHashtable
+			AttributesIgnored  = $AttributesIgnored
 			OldNames           = $OldNames
 			Present            = $Present
+			ContextName        = $ContextName
 		}
 	}
 }
