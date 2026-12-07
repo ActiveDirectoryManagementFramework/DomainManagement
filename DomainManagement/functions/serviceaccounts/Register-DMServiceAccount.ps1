@@ -1,5 +1,5 @@
 ﻿function Register-DMServiceAccount {
-    <#
+	<#
 	.SYNOPSIS
 		Register a Group Managed Service Account as a desired state object.
 	
@@ -75,6 +75,17 @@
 		Offer additional attributes to define.
 		This can be either a hashtable or an object and can contain any writeable properties a gMSA can have in your organization.
 
+	.PARAMETER AttributesResolved
+		Offer additional attributes to define.
+		This can be either a hashtable or an object and can contain any writeable properties a gMSA can have in your organization.
+		Supports string resolution.
+
+	.PARAMETER AttributesIgnored
+		Attributes to ignore.
+		The attributes specified by name will be ignored for update tests.
+		Mandatory attributes must still be specified in configuration, and all attributes configured - ignored or not - will be applied during object creation.
+		This setting merely excludes the attribute from being flagged on an already existing service account.
+
     .PARAMETER OldNames
         A list of previous names the gMSA held.
         This causes the ADMF to trigger rename actions.
@@ -89,94 +100,103 @@
 	
 		Load up all settings defined in serviceaccounts.json
 #>
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
-        [string]
-        $Name,
+	[CmdletBinding()]
+	param (
+		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$Name,
 		
-        [Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
-        [string]
-        $DNSHostName,
+		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$DNSHostName,
 		
-        [Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
-        [string]
-        $Description,
+		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$Description,
 		
-        [Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
-        [string]
-        $Path,
+		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$Path,
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $ServicePrincipalName = @(),
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$ServicePrincipalName = @(),
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string]
-        $DisplayName,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$DisplayName,
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $ObjectCategory,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$ObjectCategory,
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $ComputerName,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$ComputerName,
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $ComputerNameOptional,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$ComputerNameOptional,
 
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $GroupName,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$GroupName,
 
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [ValidateSet('AES128', 'AES256', 'DES', 'RC4')]
-        [string[]]
-        $KerberosEncryptionType = @('AES128', 'AES256'),
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[ValidateSet('AES128', 'AES256', 'DES', 'RC4')]
+		[string[]]
+		$KerberosEncryptionType = @('AES128', 'AES256'),
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [PSFramework.Utility.TypeTransformationAttribute([string])]
-        [DomainManagement.TriBool]
-        $Enabled = 'Undefined',
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[PSFramework.Utility.TypeTransformationAttribute([string])]
+		[DomainManagement.TriBool]
+		$Enabled = 'Undefined',
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [PSFramework.Utility.TypeTransformationAttribute([string])]
-        [DomainManagement.TriBool]
-        $Present = 'true',
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[PSFramework.Utility.TypeTransformationAttribute([string])]
+		[DomainManagement.TriBool]
+		$Present = 'true',
 		
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        $Attributes,
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$Attributes,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		$AttributesResolved,
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AttributesIgnored,
 
-        [Parameter(ValueFromPipelineByPropertyName = $true)]
-        [string[]]
-        $OldNames = @(),
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$OldNames = @(),
 		
-        [string]
-        $ContextName = '<Undefined>'
-    )
+		[string]
+		$ContextName = '<Undefined>'
+	)
 	
-    process {
-        $script:serviceAccounts[$Name] = [PSCustomObject]@{
-            PSTypeName             = 'DomainManagement.Configuration.ServiceAccount'
-            Name                   = $Name
-            SamAccountName         = $Name
-            DNSHostName            = $DNSHostName
-            Description            = $Description
-            Path                   = $Path
-            ServicePrincipalName   = $ServicePrincipalName
-            DisplayName            = $DisplayName
-            ObjectCategory         = $ObjectCategory
-            ComputerName           = $ComputerName
-            ComputerNameOptional   = $ComputerNameOptional
-            GroupName              = $GroupName
-            KerberosEncryptionType = $KerberosEncryptionType
-            Enabled                = $Enabled
-            Present                = $Present
-            Attributes             = $Attributes | ConvertTo-PSFHashtable
-            OldNames               = $OldNames
-            ContextName            = $ContextName
-        }
-    }
+	process {
+		$script:serviceAccounts[$Name] = [PSCustomObject]@{
+			PSTypeName             = 'DomainManagement.Configuration.ServiceAccount'
+			Name                   = $Name
+			SamAccountName         = $Name
+			DNSHostName            = $DNSHostName
+			Description            = $Description
+			Path                   = $Path
+			ServicePrincipalName   = $ServicePrincipalName
+			DisplayName            = $DisplayName
+			ObjectCategory         = $ObjectCategory
+			ComputerName           = $ComputerName
+			ComputerNameOptional   = $ComputerNameOptional
+			GroupName              = $GroupName
+			KerberosEncryptionType = $KerberosEncryptionType
+			Enabled                = $Enabled
+			Present                = $Present
+			Attributes             = $Attributes | ConvertTo-PSFHashtable
+			AttributesResolved     = $AttributesResolved | ConvertTo-PSFHashtable
+			AttributesIgnored      = $AttributesIgnored
+			OldNames               = $OldNames
+			ContextName            = $ContextName
+		}
+	}
 }

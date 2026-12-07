@@ -17,7 +17,7 @@
 
 			Tests whether the configured groups' state matches the current domain group setup.
 	#>
-	[Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSAvoidUsingEmptyCatchBlock", "")]
+	[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingEmptyCatchBlock', '')]
 	[CmdletBinding()]
 	param (
 		[PSFComputer]
@@ -60,10 +60,14 @@
 			#region Groups that don't exist but should | Groups that need to be renamed
 			# Flag to avoid duplicate renames in case of OldNames
 			$noNameUpdate = $false
-			try { $adObject = Get-ADGroup @parameters -Identity $resolvedName -Properties Description -ErrorAction Stop }
+			$propertiesNeeded = @('Description')
+			if ($groupDefinition.Attributes) { $propertiesNeeded += $groupDefinition.Attributes.Keys }
+			if ($groupDefinition.AttributesResolved) { $propertiesNeeded += $groupDefinition.AttributesResolved.Keys }
+			
+			try { $adObject = Get-ADGroup @parameters -Identity $resolvedName -Properties $propertiesNeeded -ErrorAction Stop }
 			catch {
 				$oldGroups = foreach ($oldName in ($groupDefinition.OldNames | Resolve-String)) {
-					try { Get-ADGroup @parameters -Identity $oldName -Properties Description -ErrorAction Stop }
+					try { Get-ADGroup @parameters -Identity $oldName -Properties $propertiesNeeded -ErrorAction Stop }
 					catch { }
 				}
 
@@ -107,14 +111,25 @@
 				Changes       = $changes
 				AsUpdate      = $true
 				Type          = 'Group'
+				Ignore        = $groupDefinition.AttributesIgnored
 			}
 			Compare-Property @compare -Property Description -Resolve
 			Compare-Property @compare -Property Category -ADProperty GroupCategory
 			Compare-Property @compare -Property Scope -ADProperty GroupScope
+
 			if (-not $noNameUpdate) {
 				Compare-Property @compare -Property Name -Resolve
 			}
-			$ouPath = ($adObject.DistinguishedName -split ",", 2)[1]
+			$compare.Configuration = $groupDefinition.Attributes
+			foreach ($attribute in $groupDefinition.Attributes.Keys) {
+				Compare-Property @compare -Property $attribute
+			}
+			$compare.Configuration = $groupDefinition.AttributesResolved
+			foreach ($attribute in $groupDefinition.AttributesResolved.Keys) {
+				Compare-Property @compare -Property $attribute -Resolve
+			}
+
+			$ouPath = ($adObject.DistinguishedName -split ',', 2)[1]
 			if ($ouPath -ne (Resolve-String -Text $groupDefinition.Path)) {
 				$null = $changes.Add((New-Change -Property Path -OldValue $ouPath -NewValue (Resolve-String -Text $groupDefinition.Path) -Identity $adObject -Type Group))
 			}
@@ -139,7 +154,7 @@
 		foreach ($existingGroup in $foundGroups) {
 			if ($existingGroup.Name -in $oldNamesFound) { continue }
 			if ($existingGroup.Name -in $resolvedConfiguredNames) { continue }
-			if (1000 -ge ($existingGroup.SID -split "-")[-1]) { continue } # Ignore BuiltIn default groups
+			if (1000 -ge ($existingGroup.SID -split '-')[-1]) { continue } # Ignore BuiltIn default groups
 
 			New-TestResult @resultDefaults -Type Delete -ADObject $existingGroup -Identity $existingGroup.Name
 		}

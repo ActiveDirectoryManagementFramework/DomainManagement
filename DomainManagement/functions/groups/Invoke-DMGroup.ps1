@@ -85,6 +85,11 @@
 							GroupScope     = $testItem.Configuration.Scope
 							Confirm        = $false
 						}
+						$otherAttributes = @{}
+						foreach ($attribute in $testItem.Configuration.Attributes.Keys) { $otherAttributes[$attribute] = $testItem.Configuration.Attributes.$attribute }
+						foreach ($attribute in $testItem.Configuration.AttributesResolved.Keys) { $otherAttributes[$attribute] = Resolve-String -Text $testItem.Configuration.AttributesResolved.$attribute @parameters }
+						if ($otherAttributes.Count -gt 0) { $newParameters.OtherAttributes = $otherAttributes }
+						
 						New-ADGroup @newParameters
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 				}
@@ -110,9 +115,8 @@
 						} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 					}
 					$changes = @{ }
-					foreach ($change in $testItem.Changed | Where-Object Property -In 'Description', 'Category') {
-						if ($change.Property -eq 'Description') { $changes['Description'] = $change.New }
-						if ($change.Property -eq 'Category') { $changes['GroupCategory'] = $change.New }
+					foreach ($change in $testItem.Changed | Where-Object Property -NotIn 'Scope', 'Name') {
+						$changes[$change.Property] = $change.New
 					}
 					
 					if ($changes.Keys.Count -gt 0) {

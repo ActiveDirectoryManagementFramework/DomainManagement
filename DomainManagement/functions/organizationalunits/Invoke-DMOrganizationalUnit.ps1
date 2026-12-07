@@ -111,12 +111,27 @@
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMOrganizationalUnit.OU.Create' -Target $testItem -ScriptBlock {
 						$newParameters = $parameters.Clone()
 						$newParameters += @{
-							Name        = (Resolve-String -Text $testItem.Configuration.Name)
-							Description = (Resolve-String -Text $testItem.Configuration.Description)
+							Name        = Resolve-String -Text $testItem.Configuration.Name
+							Description = Resolve-String -Text $testItem.Configuration.Description
 							Path        = $targetOU
 							Confirm     = $false
 						}
-						if ($testItem.Configuration.BlockGPInheritance) { $newParameters.OtherAttributes = @{ gpOptions = 1 } }
+						if (
+							$testItem.Configuration.BlockGPInheritance -or
+							$testItem.Configuration.Attributes -or
+							$testItem.Configuration.AttributesResolved
+						) {
+							$attributes = @{}
+							if ($testItem.Configuration.BlockGPInheritance) { $attributes['gpOptions'] = 1 }
+							foreach ($key in $testItem.Configuration.Attributes.Keys) {
+								$attributes[$key] = $testItem.Configuration.Attributes.$key
+							}
+							foreach ($key in $testItem.Configuration.AttributesResolved.Keys) {
+								$attributes[$key] = Resolve-String -Text $testItem.Configuration.AttributesResolved.$key
+							}
+
+							$newParameters.OtherAttributes = $attributes
+						}
 						New-ADOrganizationalUnit @newParameters -ErrorAction Stop
 					} -EnableException $EnableException.ToBool() -PSCmdlet $PSCmdlet -Continue
 				}
@@ -133,10 +148,12 @@
 						Replace = @{ }
 						Clear   = @()
 					}
-					if ($change = $testItem.Changed | Where-Object Property -EQ 'Description') {
-						$updateParam.Replace['Description'] = $change.New
-					}
-					if ($change = $testItem.Changed | Where-Object Property -EQ 'GPBlocked') {
+					foreach ($change in $testItem.Changed) {
+						if ($change.Property -ne 'GPBlocked') {
+							$updateParam.Replace[$change.Property] = $change.New
+							continue
+						}
+
 						if ($change.New) { $updateParam.Replace['gpOptions'] = 1 }
 						else { $updateParam.Clear += 'gpOptions' }
 					}

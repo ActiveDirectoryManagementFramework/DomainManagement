@@ -113,6 +113,7 @@
 				AsUpdate = $true
 				Type = 'User'
 				Parameters = $parameters
+				Ignore = $userDefinition.AttributesIgnored
 			}
 			Compare-Property @compare -Property GivenName -Resolve -AsString
 			Compare-Property @compare -Property Surname -Resolve -AsString
@@ -124,7 +125,7 @@
 			if ($ouPath -ne (Resolve-String @parameters -Text $userDefinition.Path)) {
 				$null = $changes.Add((New-Change -Property Path -OldValue $ouPath -NewValue (Resolve-String @parameters -Text $userDefinition.Path) -Identity $adObject -Type User))
 			}
-			if ($userDefinition.Enabled -ne "Undefined") {
+			if ($userDefinition.Enabled -notin "Undefined", 'CreateDisabled') {
 				Compare-Property @compare -Property Enabled
 			}
 			
