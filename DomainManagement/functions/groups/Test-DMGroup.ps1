@@ -101,7 +101,7 @@
 					$adObject.Name -ne (Resolve-String -Text $groupDefinition.Name) -and
 					$adObject.Name -notin $acceptableNames
 				) {
-					$nameUpdates += New-AdcChange -Property Name -OldValue $adObject.Name -NewValue (Resolve-String -Text $groupDefinition.Name) -Identity $adObject -Type Group
+					$nameUpdates += New-Change -Property Name -OldValue $adObject.Name -NewValue (Resolve-String -Text $groupDefinition.Name) -Identity $adObject -Type Group
 				}
 			}
 			if ($groupDefinition.AttributesIgnored -notcontains 'SamAccountName') {
@@ -109,7 +109,7 @@
 					$adObject.SamAccountName -ne $resolvedName -and
 					$adObject.SamAccountName -notin $acceptableSamAccountNames
 				) {
-					$nameUpdates += New-AdcChange -Property SamAccountName -OldValue $adObject.SamAccountName -NewValue $resolvedName -Identity $adObject -Type Group
+					$nameUpdates += New-Change -Property SamAccountName -OldValue $adObject.SamAccountName -NewValue $resolvedName -Identity $adObject -Type Group
 				}
 			}
 			if ($nameUpdates) {
@@ -143,7 +143,7 @@
 
 			$ouPath = ($adObject.DistinguishedName -split ',', 2)[1]
 			if ($ouPath -ne (Resolve-String -Text $groupDefinition.Path)) {
-				$null = $changes.Add((New-AdcChange -Property Path -OldValue $ouPath -NewValue (Resolve-String -Text $groupDefinition.Path) -Identity $adObject -Type Group))
+				$null = $changes.Add((New-Change -Property Path -OldValue $ouPath -NewValue (Resolve-String -Text $groupDefinition.Path) -Identity $adObject -Type Group))
 			}
 			if ($changes.Count) {
 				New-TestResult @resultDefaults -Type Update -Changed $changes.ToArray()
