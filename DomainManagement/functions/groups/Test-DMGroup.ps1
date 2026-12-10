@@ -39,6 +39,8 @@
 		$oldNamesFound = @()
 		:main foreach ($groupDefinition in $script:groups.Values) {
 			$resolvedName = Resolve-String -Text $groupDefinition.SamAccountName
+			$acceptableNames = $groupDefinition.AcceptedNames | Resolve-String
+			$acceptableSamAccountNames = $groupDefinition.AcceptedSamAccountNames | Resolve-String
 
 			$resultDefaults = @{
 				Server        = $Server
@@ -47,63 +49,76 @@
 				Configuration = $groupDefinition
 			}
 
-			#region Group that needs to be removed
-			if (-not $groupDefinition.Present) {
-				try { $adObject = Get-ADGroup @parameters -Identity $resolvedName -ErrorAction Stop }
-				catch { continue } # Only errors when group not present = All is well
-				
-				New-TestResult @resultDefaults -Type Delete -ADObject $adObject
-				continue
-			}
-			#endregion Group that needs to be removed
-
-			#region Groups that don't exist but should | Groups that need to be renamed
-			# Flag to avoid duplicate renames in case of OldNames
-			$noNameUpdate = $false
-			$propertiesNeeded = @('Description')
+			#region Resolve ADObject
+			$propertiesNeeded = @('Description', 'isCriticalSystemObject')
 			if ($groupDefinition.Attributes) { $propertiesNeeded += $groupDefinition.Attributes.Keys }
 			if ($groupDefinition.AttributesResolved) { $propertiesNeeded += $groupDefinition.AttributesResolved.Keys }
-			
-			try { $adObject = Get-ADGroup @parameters -Identity $resolvedName -Properties $propertiesNeeded -ErrorAction Stop }
-			catch {
-				$oldGroups = foreach ($oldName in ($groupDefinition.OldNames | Resolve-String)) {
-					try { Get-ADGroup @parameters -Identity $oldName -Properties $propertiesNeeded -ErrorAction Stop }
-					catch { }
-				}
 
-				switch (($oldGroups | Measure-Object).Count) {
-					#region Case: No old version present
-					0 {
-						if (-not $groupDefinition.Optional) {
-							New-TestResult @resultDefaults -Type Create
-						}
-						continue main
+			$adObject = $null
+			if ($groupDefinition.Sid) {
+				try { $adObject = Get-ADGroup @parameters -Identity (Resolve-String -Text $groupDefinition.SID) -Properties $propertiesNeeded -ErrorAction Stop }
+				catch { }
+			}
+			else {
+				try { $adObject = Get-ADGroup @parameters -Identity $resolvedName -Properties $propertiesNeeded -ErrorAction Stop }
+				catch {
+					$adObject = foreach ($oldName in (@($groupDefinition.OldNames) + $groupDefinition.AcceptedSamAccountNames | Resolve-String | Sort-Object -Unique)) {
+						try { Get-ADGroup @parameters -Identity $oldName -Properties $propertiesNeeded -ErrorAction Stop }
+						catch { }
 					}
-					#endregion Case: No old version present
-
-					#region Case: One old version present
-					1 {
-						New-TestResult @resultDefaults -Type Rename -ADObject $oldGroups -Changed (New-AdcChange -Identity $oldGroups -Property Name -OldValue $oldGroups.Name -NewValue $resolvedName)
-						$oldNamesFound += $oldGroups.Name
-						$noNameUpdate = $true
-						$adObject = $oldGroups
+					foreach ($item in $adObject) {
+						if (-not $item) { continue }
+						$oldNamesFound += $item.SamAccountName
 					}
-					#endregion Case: One old version present
-
-					#region Case: Too many old versions present
-					default {
-						New-TestResult @resultDefaults -Type MultipleOldGroups -ADObject $oldGroups
-						$oldNamesFound += $oldGroups.Name
-						continue main
-					}
-					#endregion Case: Too many old versions present
 				}
 			}
-			#endregion Groups that don't exist but should | Groups that need to be renamed
+			#endregion Resolve ADObject
+
+			#region Existence Considerations
+			if (-not $adObject) {
+				if ($groupDefinition.Present -and -not $groupDefinition.Optional) {
+					New-TestResult @resultDefaults -Type Create
+				}
+				continue main
+			}
+			$resultDefaults.ADObject = $adObject
+			if (@($adObject).Count -gt 1) {
+				New-TestResult @resultDefaults -Type MultipleOldGroups
+				continue main
+			}
+			if (-not $groupDefinition.Present) {
+				if (-not $adObject.isCriticalSystemObject) {
+					New-TestResult @resultDefaults -Type Delete
+				}
+				continue main
+			}
+			#endregion Existence Considerations
+
+			#region Wrong Names
+			$nameUpdates = @()
+			if ($groupDefinition.AttributesIgnored -notcontains 'Name') {
+				if (
+					$adObject.Name -ne (Resolve-String -Text $groupDefinition.Name) -and
+					$adObject.Name -notin $acceptableNames
+				) {
+					$nameUpdates += New-AdcChange -Property Name -OldValue $adObject.Name -NewValue (Resolve-String -Text $groupDefinition.Name) -Identity $adObject -Type Group
+				}
+			}
+			if ($groupDefinition.AttributesIgnored -notcontains 'SamAccountName') {
+				if (
+					$adObject.SamAccountName -ne $resolvedName -and
+					$adObject.SamAccountName -notin $acceptableSamAccountNames
+				) {
+					$nameUpdates += New-AdcChange -Property SamAccountName -OldValue $adObject.SamAccountName -NewValue $resolvedName -Identity $adObject -Type Group
+				}
+			}
+			if ($nameUpdates) {
+				New-TestResult @resultDefaults -Type Rename -Changed $nameUpdates
+			}
+			#endregion Wrong Names
 
 			#region Existing Groups, might need updates
 			# $adObject contains the relevant object
-
 			[System.Collections.ArrayList]$changes = @()
 			$compare = @{
 				Configuration = $groupDefinition
@@ -117,9 +132,6 @@
 			Compare-Property @compare -Property Category -ADProperty GroupCategory
 			Compare-Property @compare -Property Scope -ADProperty GroupScope
 
-			if (-not $noNameUpdate) {
-				Compare-Property @compare -Property Name -Resolve
-			}
 			$compare.Configuration = $groupDefinition.Attributes
 			foreach ($attribute in $groupDefinition.Attributes.Keys) {
 				Compare-Property @compare -Property $attribute
@@ -131,10 +143,10 @@
 
 			$ouPath = ($adObject.DistinguishedName -split ',', 2)[1]
 			if ($ouPath -ne (Resolve-String -Text $groupDefinition.Path)) {
-				$null = $changes.Add((New-Change -Property Path -OldValue $ouPath -NewValue (Resolve-String -Text $groupDefinition.Path) -Identity $adObject -Type Group))
+				$null = $changes.Add((New-AdcChange -Property Path -OldValue $ouPath -NewValue (Resolve-String -Text $groupDefinition.Path) -Identity $adObject -Type Group))
 			}
 			if ($changes.Count) {
-				New-TestResult @resultDefaults -Type Update -Changed $changes.ToArray() -ADObject $adObject
+				New-TestResult @resultDefaults -Type Update -Changed $changes.ToArray()
 			}
 			#endregion Existing Groups, might need updates
 		}
@@ -145,15 +157,17 @@
 			Get-ADGroup @parameters -LDAPFilter '(!(isCriticalSystemObject=TRUE))' -SearchBase $searchBase.SearchBase -SearchScope $searchBase.SearchScope
 		}
 
-		$resolvedConfiguredNames = $script:groups.Values.Name | Resolve-String
+		$resolvedConfiguredNames = ($script:groups.Values | Where-Object { -not $_.Sid }).SamAccountName | Resolve-String
+		$resolvedConfiguredSids = $script:groups.Values.Sid | Remove-PSFNull | Resolve-String
 		$resultDefaults = @{
 			Server     = $Server
 			ObjectType = 'Group'
 		}
 
 		foreach ($existingGroup in $foundGroups) {
-			if ($existingGroup.Name -in $oldNamesFound) { continue }
-			if ($existingGroup.Name -in $resolvedConfiguredNames) { continue }
+			if ($existingGroup.SamAccountName -in $oldNamesFound) { continue }
+			if ($existingGroup.SamAccountName -in $resolvedConfiguredNames) { continue }
+			if ($existingGroup.SID -in $resolvedConfiguredSids) { continue }
 			if (1000 -ge ($existingGroup.SID -split '-')[-1]) { continue } # Ignore BuiltIn default groups
 
 			New-TestResult @resultDefaults -Type Delete -ADObject $existingGroup -Identity $existingGroup.Name

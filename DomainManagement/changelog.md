@@ -1,5 +1,15 @@
 ﻿# Changelog
 
+## ???
+
+- Upd: Groups - now supports `SID` to allow specifying a group by SID (intended for the default, builtin groups)
+- Upd: Groups - now supports `AcceptedNames` to allow different names for a group, without ignoring name entirely
+- Upd: Groups - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a group, without ignoring SamAccountName entirely
+- Fix: Groups - will ignore groups to delete based on name, rather than SamAccountName, for groups already slated for renaming
+- Fix: Groups - name discrepancies will never be part of update and instead be rolled into renames
+- Fix: Groups - `AttributesIgnored` does not apply to Name or SamAccountName
+- Fix: Groups - `Present = $false` tries to delete critical system objects (and fails)
+
 ## 1.10.275 (2026-12-04)
 
 - Upd: Service Accounts - now supports `AttributesResolved` to support string resolution in custom attributes
