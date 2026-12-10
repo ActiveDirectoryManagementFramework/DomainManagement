@@ -78,14 +78,14 @@
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Create' -Target $testItem -ScriptBlock {
 						$newParameters = $parameters.Clone()
 						$newParameters += @{
-							Name = Resolve-String -Text $testItem.Configuration.SamAccountName @parameters
-							SamAccountName = Resolve-String -Text $testItem.Configuration.SamAccountName @parameters
-							UserPrincipalName = Resolve-String -Text $testItem.Configuration.UserPrincipalName @parameters
+							Name                 = Resolve-String -Text $testItem.Configuration.Name @parameters
+							SamAccountName       = Resolve-String -Text $testItem.Configuration.SamAccountName @parameters
+							UserPrincipalName    = Resolve-String -Text $testItem.Configuration.UserPrincipalName @parameters
 							PasswordNeverExpires = $testItem.Configuration.PasswordNeverExpires
-							Path = $targetOU
-							AccountPassword = New-Password -Length 128 -AsSecureString
-							Enabled = $testItem.Configuration.Enabled -in 'True', 'Undefined' # Both True and Undefined will result in $true
-							Confirm = $false
+							Path                 = $targetOU
+							AccountPassword      = New-Password -Length 128 -AsSecureString
+							Enabled              = $testItem.Configuration.Enabled -in 'True', 'Undefined' # Both True and Undefined will result in $true
+							Confirm              = $false
 						}
 						if ($testItem.Configuration.Description) { $newParameters['Description'] = Resolve-String -Text $testItem.Configuration.Description @parameters }
 						if ($testItem.Configuration.GivenName) { $newParameters['GivenName'] = Resolve-String -Text $testItem.Configuration.GivenName @parameters }
@@ -105,13 +105,19 @@
 				}
 				'Rename' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Rename' -ActionStringValues (Resolve-String -Text $testItem.Configuration.SamAccountName @parameters) -Target $testItem -ScriptBlock {
-						Set-ADUser @parameters -Identity $testItem.ADObject.ObjectGUID -SamAccountName $testItem.Configuration.SamAccountName -ErrorAction Stop
-						if ($testItem.ADObject.Name -ne (Resolve-String -Text $testItem.Configuration.Name @parameters)) {
-							Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName (Resolve-String -Text $testItem.Configuration.Name @parameters) -ErrorAction Stop
+						foreach ($change in $testItem.Changed) {
+							switch ($change.Property) {
+								Name {
+									Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName $change.New -ErrorAction Stop -Confirm:$false
+								}
+								SamAccountName {
+									Set-ADUser @parameters -Identity $testItem.ADObject.ObjectGUID -SamAccountName $change.New -ErrorAction Stop -Confirm:$false
+								}
+							}
 						}
 					} -EnableException $EnableException.ToBool() -PSCmdlet $PSCmdlet -Continue
 				}
-				'Changed' {
+				'Update' {
 					if ($testItem.Changed.Property -contains 'Path') {
 						$targetOU = Resolve-String -Text $testItem.Configuration.Path @parameters
 						try { $null = Get-ADObject @parameters -Identity $targetOU -ErrorAction Stop }
@@ -123,14 +129,14 @@
 					}
 					$changes = @{ }
 					foreach ($change in $testItem.Changed) {
-						if ($change.Property -in 'Enabled','Name','PasswordNeverExpires', 'Path') { continue }
+						if ($change.Property -in 'Enabled', 'Name', 'PasswordNeverExpires', 'Path') { continue }
 						switch ($change.Property) {
 							Surname { $changes['sn'] = $change.New }
 							default { $changes[$change.Property] = $change.New }
 						}
 					}
 					if ($changes.Keys.Count -gt 0) {
-						Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Update' -ActionStringValues ($changes.Keys -join ", ") -Target $testItem -ScriptBlock {
+						Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Update' -ActionStringValues ($changes.Keys -join ', ') -Target $testItem -ScriptBlock {
 							$null = Set-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -ErrorAction Stop -Replace $changes -Confirm:$false
 						} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 					}
@@ -138,11 +144,6 @@
 					if ($testItem.Changed.Property -contains 'Enabled') {
 						Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Update.EnableDisable' -ActionStringValues $testItem.Configuration.Enabled -Target $testItem -ScriptBlock {
 							$null = Set-ADUser @parameters -Identity $testItem.ADObject.ObjectGUID -ErrorAction Stop -Enabled $testItem.Configuration.Enabled -Confirm:$false
-						} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
-					}
-					if ($testItem.Changed.Property -contains 'Name') {
-						Invoke-PSFProtectedCommand -ActionString 'Invoke-DMUser.User.Update.Name' -ActionStringValues (Resolve-String -Text $testItem.Configuration.Name @parameters) -Target $testItem -ScriptBlock {
-							Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName (Resolve-String -Text $testItem.Configuration.Name @parameters) -ErrorAction Stop -Confirm:$false
 						} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 					}
 					if ($testItem.Changed.Property -contains 'PasswordNeverExpires') {
