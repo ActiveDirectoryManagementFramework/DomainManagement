@@ -46,65 +46,95 @@
 		#endregion Prepare Object Categories
 		
 		#region Process Configured Objects
-		foreach ($serviceAccountDefinition in $script:serviceAccounts.Values) {
-			$resolvedName = (Resolve-String -Text $serviceAccountDefinition.SamAccountName @parameters) -replace '\$$'
+		:main foreach ($serviceAccountDefinition in $script:serviceAccounts.Values) {
+			$resolvedSamAccName = (Resolve-String -Text $serviceAccountDefinition.SamAccountName @parameters) -replace '\$*$', '$'
 			$resolvedPath = Resolve-String -Text $serviceAccountDefinition.Path @parameters
+			$acceptableNames = $serviceAccountDefinition.AcceptedNames | Resolve-String @parameters
+			$acceptableSamAccountNames = $serviceAccountDefinition.AcceptedSamAccountNames | Resolve-String @parameters
 			
 			$resultDefaults = @{
 				Server        = $Server
 				ObjectType    = 'ServiceAccount'
-				Identity      = $resolvedName
+				Identity      = $resolvedSamAccName
 				Configuration = $serviceAccountDefinition
 			}
-			$adObject = $null
 			
-			try { $adObject = Get-ADServiceAccount @parameters -Identity $resolvedName -ErrorAction Stop -Properties * }
+			#region Resolve ADObject
+			$adObject = $null
+			try { $adObject = Get-ADServiceAccount @parameters -Identity $resolvedSamAccName -Properties * -ErrorAction Stop }
 			catch {
-				foreach ($oldName in $serviceAccountDefinition.OldNames) {
-					try { $adObject = Get-ADServiceAccount @parameters -Identity ($oldName | Resolve-String @parameters) -ErrorAction Stop -Properties * }
-					catch { continue }
-					# No Need to rename when deleting it anyway
-					if (-not $serviceAccountDefinition.Present) { break }
-					New-TestResult -Type RenameSam @resultDefaults -ADObject $adObject -Changed (New-AdcChange -Property SamAccountName -OldValue $adObject.SamAccountName -NewValue $resolvedName -Identity $adObject)
-					$renameCurrentSAM += $adObject.SamAccountName
-					break
+				$adObject = foreach ($oldName in (@($serviceAccountDefinition.OldNames) + $serviceAccountDefinition.AcceptedSamAccountNames | Resolve-String @parameters | Sort-Object -Unique)) {
+					try { Get-ADServiceAccount @parameters -Identity $oldName -Properties * -ErrorAction Stop }
+					catch { }
+				}
+				foreach ($item in $adObject) {
+					if (-not $item) { continue }
+					$renameCurrentSAM += $item.SamAccountName
 				}
 			}
+			if ($adObject) { $adObject = $adObject | Sort-Object ObjectGUID -Unique }
+			#endregion Resolve ADObject
 
+			#region Existence Considerations
 			if (-not $adObject) {
-				# .Present is of type TriBool, so itself would be $true for both 'true' and 'undefined' cases,
-				# and we do not want to create if undefined
+				# 'Present' is an Enum, can be 'Undefined', which should not create a Create
 				if ($serviceAccountDefinition.Present -eq 'true') {
-					New-TestResult -Type Create @resultDefaults (New-Change -Identity $resolvedName -Type ServiceAccount -Property Exists -NewValue $true -OldValue $false)
+					New-TestResult @resultDefaults -Type Create
 				}
-				continue
+				continue main
 			}
 			$resultDefaults.ADObject = $adObject
-			
-			if (-not $serviceAccountDefinition.Present) {
-				New-TestResult -Type Delete @resultDefaults -Changed (New-Change -Identity $resolvedName -Type ServiceAccount -Property Exists -NewValue $false -OldValue $true)
-				continue
+			if (@($adObject).Count -gt 1) {
+				New-TestResult @resultDefaults -Type MultipleOldGMSA
+				continue main
 			}
-			
+			$resultDefaults.Identity = $adObject.SamAccountName
+			if ($serviceAccountDefinition.Present -eq 'False') {
+				if (-not $adObject.isCriticalSystemObject) {
+					New-TestResult @resultDefaults -Type Delete
+				}
+				continue main
+			}
+			#endregion Existence Considerations
+
+			#region Wrong Names
+			$nameUpdates = @()
+			if ($serviceAccountDefinition.AttributesIgnored -notcontains 'Name') {
+				if (
+					$adObject.Name -ne (Resolve-String -Text $serviceAccountDefinition.Name @parameters) -and
+					$adObject.Name -notin $acceptableNames
+				) {
+					$nameUpdates += New-Change -Property Name -OldValue $adObject.Name -NewValue (Resolve-String -Text $serviceAccountDefinition.Name @parameters) -Identity $adObject -Type ServiceAccount
+				}
+			}
+			if ($serviceAccountDefinition.AttributesIgnored -notcontains 'SamAccountName') {
+				if (
+					$adObject.SamAccountName -ne $resolvedSamAccName -and
+					$adObject.SamAccountName -notin $acceptableSamAccountNames
+				) {
+					$nameUpdates += New-Change -Property SamAccountName -OldValue $adObject.SamAccountName -NewValue $resolvedSamAccName -Identity $adObject -Type ServiceAccount
+				}
+			}
+			if ($nameUpdates) {
+				New-TestResult @resultDefaults -Type Rename -Changed $nameUpdates
+			}
+			#endregion Wrong Names
+
 			#region Compare Common Properties
-			$parentPath = $adObject.DistinguishedName -split ",", 2 | Select-Object -Last 1
+			$parentPath = $adObject.DistinguishedName -split '(?<=[^\\]),', 2 | Select-Object -Last 1
 			if ($parentPath -ne $resolvedPath) {
-				New-TestResult -Type Move @resultDefaults -Changed (New-Change -Type ServiceAccount -Property 'Path' -OldValue $parentPath -NewValue $resolvedPath -Identity $resolvedName)
-			}
-			
-			if ($adObject.Name -ne $resolvedName) {
-				New-TestResult -Type Rename @resultDefaults -Changed (New-Change -Type ServiceAccount -Property 'Name' -OldValue $adObject.Name -NewValue $resolvedName -Identity $resolvedName)
+				New-TestResult -Type Move @resultDefaults -Changed (New-Change -Type ServiceAccount -Property 'Path' -OldValue $parentPath -NewValue $resolvedPath -Identity $resolvedSamAccName)
 			}
 			
 			[System.Collections.ArrayList]$changes = @()
 			$common = @{
 				Configuration = $serviceAccountDefinition
-				Type = 'ServiceAccount'
-				ADObject = $adObject
-				Changes = $changes
-				Parameters = $parameters
-				Ignore = $serviceAccountDefinition.AttributesIgnored
-				AsUpdate = $true
+				Type          = 'ServiceAccount'
+				ADObject      = $adObject
+				Changes       = $changes
+				Parameters    = $parameters
+				Ignore        = $serviceAccountDefinition.AttributesIgnored
+				AsUpdate      = $true
 			}
 			Compare-Property @common -Property DNSHostName -Resolve
 			Compare-Property @common -Property Description -Resolve -AsString
@@ -112,7 +142,7 @@
 			if ($adObject.ServicePrincipalName -or $serviceAccountDefinition.ServicePrincipalName) {
 				Compare-Property @common -Property ServicePrincipalName -Resolve
 			}
-			if ($adObject.KerberosEncryptionType[0] -ne $serviceAccountDefinition.KerberosEncryptionType) {
+			if ($serviceAccountDefinition.AttributesIgnored -notcontains 'KerberosEncryptionType' -and  $adObject.KerberosEncryptionType[0] -ne $serviceAccountDefinition.KerberosEncryptionType) {
 				$null = $changes.Add((New-Change -Type 'ServiceAccount' -Property KerberosEncryptionType -OldValue $adObject.KerberosEncryptionType[0] -NewValue $serviceAccountDefinition.KerberosEncryptionType -Identity $adObject))
 			}
 			$common.Configuration = $serviceAccountDefinition.Attributes
@@ -132,10 +162,10 @@
 			#region Enabled
 			if ($serviceAccountDefinition.Enabled -ne 'Undefined') {
 				if ($adObject.Enabled -and -not $serviceAccountDefinition.Enabled) {
-					New-TestResult -Type Disable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $true -NewValue $false -Identity $resolvedName)
+					New-TestResult -Type Disable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $true -NewValue $false -Identity $resolvedSamAccName)
 				}
 				if (-not $adObject.Enabled -and $serviceAccountDefinition.Enabled) {
-					New-TestResult -Type Enable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $false -NewValue $true -Identity $resolvedName)
+					New-TestResult -Type Enable @resultDefaults -Changed (New-Change -Type ServiceAccount -Property Enabled -OldValue $false -NewValue $true -Identity $resolvedSamAccName)
 				}
 			}
 			#endregion Enabled
@@ -163,7 +193,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Warning -String 'Test-DMServiceAccount.Computer.NotFound' -StringValues $name, $resolvedName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, computer
+					Write-PSFMessage -Level Warning -String 'Test-DMServiceAccount.Computer.NotFound' -StringValues $name, $resolvedSamAccName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, computer
 					continue
 				}
 			}
@@ -176,7 +206,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Verbose -String 'Test-DMServiceAccount.Computer.Optional.NotFound' -StringValues $name, $resolvedName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, computer
+					Write-PSFMessage -Level Verbose -String 'Test-DMServiceAccount.Computer.Optional.NotFound' -StringValues $name, $resolvedSamAccName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, computer
 					continue
 				}
 			}
@@ -188,7 +218,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Warning -String 'Test-DMServiceAccount.Group.NotFound' -StringValues $name, $resolvedName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, group
+					Write-PSFMessage -Level Warning -String 'Test-DMServiceAccount.Group.NotFound' -StringValues $name, $resolvedSamAccName -Target $serviceAccountDefinition -Tag error, failed, serviceaccount, group
 					continue
 				}
 			}
@@ -196,15 +226,15 @@
 			$principalChanges = @()
 			foreach ($principal in $currentPrincipals) {
 				if ($principal -in $desiredPrincipals) { continue }
-				$principalChanges += New-Change -Type ServiceAccount -Property Principal -OldValue $principal -Identity $resolvedName -DisplayCode { 'Remove: {0}' -f $this.Old }
+				$principalChanges += New-Change -Type ServiceAccount -Property Principal -OldValue $principal -Identity $resolvedSamAccName -DisplayCode { 'Remove: {0}' -f $this.Old }
 			}
 			foreach ($principal in $desiredPrincipals) {
 				if ($principal -in $currentPrincipals) { continue }
-				$principalChanges += New-Change -Type ServiceAccount -Property Principal -NewValue $principal -Identity $resolvedName -DisplayCode { 'Add: {0}' -f $this.New }
+				$principalChanges += New-Change -Type ServiceAccount -Property Principal -NewValue $principal -Identity $resolvedSamAccName -DisplayCode { 'Add: {0}' -f $this.New }
 			}
 			if (-not $principalChanges) { continue }
 			
-			$principalChanges += New-Change -Type ServiceAccount -Property Principals -OldValue $currentPrincipals -NewValue $desiredPrincipals -Identity $resolvedName
+			$principalChanges += New-Change -Type ServiceAccount -Property Principals -OldValue $currentPrincipals -NewValue $desiredPrincipals -Identity $resolvedSamAccName
 			New-TestResult -Type PrincipalUpdate @resultDefaults -Changed $principalChanges
 			#endregion PrincipalsAllowedToRetrieveManagedPassword
 		}
@@ -231,7 +261,7 @@
 			if ($foundServiceAccount.SamAccountName -in $configuredNames) { continue }
 			if ($foundServiceAccount.SamAccountName -in $renameCurrentSAM) { continue }
 			
-			New-TestResult @resultDefaults -Type Delete -Identity $foundServiceAccount.SamAccountName -ADObject $foundServiceAccount -Changed (New-Change -Identity $foundServiceAccount.SamAccountName -Type Delete)
+			New-TestResult @resultDefaults -Type Delete -Identity $foundServiceAccount.SamAccountName -ADObject $foundServiceAccount -Changed (New-Change -Identity $foundServiceAccount.SamAccountName -Property 'Exists' -OldValue $true -NewValue $false -Type ServiceAccount)
 		}
 		#endregion Process Non-Configuted AD-Objects
 	}

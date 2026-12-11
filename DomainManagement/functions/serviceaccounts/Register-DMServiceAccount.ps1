@@ -10,7 +10,13 @@
 	.PARAMETER Name
 		Name of the Service Account.
 		This must be a legal name, 15 characters or less (no trailing $ needed).
-		The SamAccountName will be automatically calculated based off this setting (by appending a $).
+		By default, the SamAccountName will be automatically calculated based off this setting (by appending a $).
+		Supports string resolution.
+
+	.PARAMETER SamAccountName
+		The SamAccountName of the Service Account.
+		This must be a legal name, 15 characters or less (no trailing $ needed).
+		Defaults to "Name" if not specified.
 		Supports string resolution.
 	
 	.PARAMETER DNSHostName
@@ -90,6 +96,18 @@
         A list of previous names the gMSA held.
         This causes the ADMF to trigger rename actions.
 
+	.PARAMETER AcceptedNames
+		Alternative, acceptable names.
+		Use to prevent renaming the gMSA only in case the name is among this list (or the configured main name).
+		For example, when supporting localized names.
+		Subject to string insertion.
+
+	.PARAMETER AcceptedSamAccountNames
+		Alternative, acceptable SamAccountNames.
+		Use to prevent renaming the gMSA only in case the SamAccountName is among this list (or the configured main SamAccountName).
+		For example, when supporting localized SamAccountNames.
+		Subject to string insertion.
+
 	.PARAMETER ContextName
 		The name of the context defining the setting.
 		This allows determining the configuration set that provided this setting.
@@ -105,6 +123,10 @@
 		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
 		[string]
 		$Name,
+
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$SamAccountName,
 		
 		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
 		[string]
@@ -171,32 +193,42 @@
 		[string[]]
 		$OldNames = @(),
 		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedSamAccountNames = @(),
+		
 		[string]
 		$ContextName = '<Undefined>'
 	)
 	
 	process {
 		$script:serviceAccounts[$Name] = [PSCustomObject]@{
-			PSTypeName             = 'DomainManagement.Configuration.ServiceAccount'
-			Name                   = $Name
-			SamAccountName         = $Name
-			DNSHostName            = $DNSHostName
-			Description            = $Description
-			Path                   = $Path
-			ServicePrincipalName   = $ServicePrincipalName
-			DisplayName            = $DisplayName
-			ObjectCategory         = $ObjectCategory
-			ComputerName           = $ComputerName
-			ComputerNameOptional   = $ComputerNameOptional
-			GroupName              = $GroupName
-			KerberosEncryptionType = $KerberosEncryptionType
-			Enabled                = $Enabled
-			Present                = $Present
-			Attributes             = $Attributes | ConvertTo-PSFHashtable
-			AttributesResolved     = $AttributesResolved | ConvertTo-PSFHashtable
-			AttributesIgnored      = $AttributesIgnored
-			OldNames               = $OldNames
-			ContextName            = $ContextName
+			PSTypeName              = 'DomainManagement.Configuration.ServiceAccount'
+			Name                    = $Name
+			SamAccountName          = $(if ($SamAccountName) { $SamAccountName } else { $Name })
+			DNSHostName             = $DNSHostName
+			Description             = $Description
+			Path                    = $Path
+			ServicePrincipalName    = $ServicePrincipalName
+			DisplayName             = $DisplayName
+			ObjectCategory          = $ObjectCategory
+			ComputerName            = $ComputerName
+			ComputerNameOptional    = $ComputerNameOptional
+			GroupName               = $GroupName
+			KerberosEncryptionType  = $KerberosEncryptionType
+			Enabled                 = $Enabled
+			Present                 = $Present
+			Attributes              = $Attributes | ConvertTo-PSFHashtable
+			AttributesResolved      = $AttributesResolved | ConvertTo-PSFHashtable
+			AttributesIgnored       = $AttributesIgnored
+			OldNames                = $OldNames
+			AcceptedNames           = $AcceptedNames
+			AcceptedSamAccountNames = $AcceptedSamAccountNames
+			ContextName             = $ContextName
 		}
 	}
 }
