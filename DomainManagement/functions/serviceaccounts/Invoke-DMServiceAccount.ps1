@@ -82,18 +82,18 @@
 				$Categories
 			)
 			
-			$resolvedPath = $TestItem.Configuration.Path | Resolve-String @parameters
+			$resolvedPath = $TestItem.Configuration.Path | Resolve-String @Parameters
 			
 			$newParam = $Parameters.Clone()
 			$newParam += @{
-				Name                   = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$'
-				SamAccountName         = $TestItem.Configuration.Name | Resolve-String @parameters | Set-String -OldValue '\$$' | Add-String '' '$'
-				DNSHostName            = $TestItem.Configuration.DNSHostName | Resolve-String @parameters
-				Description            = $TestItem.Configuration.Description | Resolve-String @parameters
+				Name                   = $TestItem.Configuration.Name | Resolve-String @Parameters | Set-String -OldValue '\$$'
+				SamAccountName         = $TestItem.Configuration.SamAccountName | Resolve-String @Parameters | Set-String -OldValue '\$$' | Add-String '' '$'
+				DNSHostName            = $TestItem.Configuration.DNSHostName | Resolve-String @Parameters
+				Description            = $TestItem.Configuration.Description | Resolve-String @Parameters
 				KerberosEncryptionType = $TestItem.Configuration.KerberosEncryptionType
 			}
-			if ($TestItem.Configuration.ServicePrincipalName) { $newParam.ServicePrincipalNames = $TestItem.Configuration.ServicePrincipalName | Resolve-String @parameters }
-			if ($TestItem.Configuration.DisplayName) { $newParam.DisplayName = $TestItem.Configuration.DisplayName | Resolve-String @parameters }
+			if ($TestItem.Configuration.ServicePrincipalName) { $newParam.ServicePrincipalNames = $TestItem.Configuration.ServicePrincipalName | Resolve-String @Parameters }
+			if ($TestItem.Configuration.DisplayName) { $newParam.DisplayName = $TestItem.Configuration.DisplayName | Resolve-String @Parameters }
 			if ($TestItem.Configuration.Attributes.Count -or $TestItem.Configuration.AttributesResolved.Count) {
 				$attributes = @{}
 
@@ -101,7 +101,7 @@
 					$attributes[$key] = $TestItem.Configuration.Attributes.$key
 				}
 				foreach ($key in $TestItem.Configuration.AttributesResolved.Keys) {
-					$attributes[$key] = Resolve-String -Text $TestItem.Configuration.AttributesResolved.$key
+					$attributes[$key] = Resolve-String -Text $TestItem.Configuration.AttributesResolved.$key @Parameters
 				}
 				$newParam.OtherAttributes = $attributes
 			}
@@ -123,7 +123,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Warning -String 'Invoke-DMServiceAccount.Computer.NotFound' -StringValues $name, $resolvedName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
+					Write-PSFMessage -Level Warning -String 'Invoke-DMServiceAccount.Computer.NotFound' -StringValues $name, $newParam.SamAccountName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
 					continue
 				}
 			}
@@ -136,7 +136,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Verbose -String 'Invoke-DMServiceAccount.Computer.Optional.NotFound' -StringValues $name, $resolvedName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
+					Write-PSFMessage -Level Verbose -String 'Invoke-DMServiceAccount.Computer.Optional.NotFound' -StringValues $name, $newParam.SamAccountName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
 					continue
 				}
 			}
@@ -148,7 +148,7 @@
 					$desiredPrincipals += $name
 				}
 				catch {
-					Write-PSFMessage -Level Warning -String 'Invoke-DMServiceAccount.Group.NotFound' -StringValues $name, $resolvedName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
+					Write-PSFMessage -Level Warning -String 'Invoke-DMServiceAccount.Group.NotFound' -StringValues $name, $newParam.SamAccountName -Target $TestItem.Configuration -Tag error, failed, serviceaccount, computer
 					continue
 				}
 			}
@@ -241,13 +241,17 @@
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
 				'Rename' {
-					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Renaming' -ActionStringValues $testItem.Identity, $testItem.Changed.New -Target $testItem.Identity -ScriptBlock {
-						Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGuid -NewName $testItem.Changed.New -Confirm:$false
-					} -EnableException $EnableException -PSCmdlet $PSCmdlet
-				}
-				'RenameSam' {
-					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.RenamingSam' -ActionStringValues $testItem.Identity, $testItem.ADObject.SamAccountName -Target $testItem.Identity -ScriptBlock {
-						Set-ADObject @parameters -Identity $testItem.ADObject.ObjectGuid -Replace @{ samAccountName = $testItem.Identity } -Confirm:$false
+					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMServiceAccount.Renaming' -ActionStringValues $testItem.Identity, ($testItem.Changed.Property -join ', '), ($testItem.Changed.New -join ', ') -Target $testItem.Identity -ScriptBlock {
+						foreach ($change in $testItem.Changed) {
+							switch ($change.Property) {
+								Name {
+									Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName $change.New -ErrorAction Stop -Confirm:$false
+								}
+								SamAccountName {
+									Set-ADServiceAccount @parameters -Identity $testItem.ADObject.ObjectGUID -SamAccountName $change.New -ErrorAction Stop -Confirm:$false
+								}
+							}
+						}
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet
 				}
 				'Enable' {

@@ -135,8 +135,7 @@
 	'Invoke-DMServiceAccount.Group.NotFound'                            = 'Error processing service account {1}: Cannot find group {0}, will be unable to assign this access permission to the service account.' # $name, $resolvedName
 	'Invoke-DMServiceAccount.Moving'                                    = 'Moving service account {0} to {1}' # $testItem.Identity, $testItem.Changed.NewValue
 	'Invoke-DMServiceAccount.NoKdsRootKey'                              = 'There is no valid KDS Root Key in the target domain, cannot apply service accounts' # 
-	'Invoke-DMServiceAccount.Renaming'                                  = 'Renaming service account {0} to {1}' # $testItem.Identity, $testItem.Changed.NewValue
-	'Invoke-DMServiceAccount.RenamingSam'                               = 'Renaming SamAccountName of service account {1} to {0}' # $testItem.Identity, $testItem.ADObject.SamAccountName
+	'Invoke-DMServiceAccount.Renaming'                                  = 'Renaming service account {0} ({1}) to {2}' # $testItem.Identity, ($testItem.Changed.Property -join ', '), ($testItem.Changed.New -join ', ')
 	'Invoke-DMServiceAccount.Updating'                                  = 'Updating properties on service account {0}' # $testItem.Identity
 	'Invoke-DMServiceAccount.UpdatingPrincipal'                         = 'Updating principals allowed to access service account {0}' # $testItem.Identity
 	
@@ -148,7 +147,6 @@
 	'Invoke-DMUser.User.Rename'                                         = 'Renaming active directory user to {0}' # (Resolve-String -Text $testItem.Configuration.SamAccountName)
 	'Invoke-DMUser.User.Update'                                         = 'Updating {0} on active directory user' # ($changes.Keys -join ", ")
 	'Invoke-DMUser.User.Update.EnableDisable'                           = 'Changing user enabled state to: {0}' # $testItem.Configuration.Enabled
-	'Invoke-DMUser.User.Update.Name'                                    = 'Renaming user to {0}' # (Resolve-String -Text $testItem.Configuration.Name)
 	'Invoke-DMUser.User.Update.OUExistsNot'                             = 'Cannot move active directory group {0} - user does not exist: {1}' # $testItem.Identity, $targetOU
 	'Invoke-DMUser.User.Update.PasswordNeverExpires'                    = 'Changing user password non-expiration to: {0}' # $testItem.Configuration.PasswordNeverExpires
 	

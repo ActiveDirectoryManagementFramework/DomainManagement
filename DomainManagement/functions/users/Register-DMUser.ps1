@@ -12,6 +12,12 @@
 		Use Register-DMNameMapping to add additional values and the placeholder they will be inserted into.
 		Use Get-DMNameMapping to retrieve a list of available mappings.
 		This can be used to use the same content configuration across multiple environments, accounting for local naming differences.
+
+	.PARAMETER Sid
+		The SecurityIdentifier of the user.
+		Overrides searching the matching AD object by SamAccountName.
+		Use for searching for builtin / default user.
+		Subject to string insertion.
 	
 	.PARAMETER SamAccountName
 		SamAccountName of the user to manage.
@@ -72,6 +78,18 @@
 		Previous names the user object had.
 		Will trigger a rename if a user is found under one of the old names but not the current one.
 		Subject to string insertion.
+
+	.PARAMETER AcceptedNames
+		Alternative, acceptable names.
+		Use to prevent renaming the user only in case the name is among this list (or the configured main name).
+		For example, when supporting localized names.
+		Subject to string insertion.
+
+	.PARAMETER AcceptedSamAccountNames
+		Alternative, acceptable SamAccountNames.
+		Use to prevent renaming the user only in case the SamAccountName is among this list (or the configured main SamAccountName).
+		For example, when supporting localized SamAccountNames.
+		Subject to string insertion.
 	
 	.PARAMETER Present
 		Whether the user should be present.
@@ -90,6 +108,10 @@
 	#>
 	[CmdletBinding()]
 	param (
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$Sid,
+
 		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
 		[string]
 		$SamAccountName,
@@ -149,6 +171,14 @@
 		$OldNames = @(),
 		
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedSamAccountNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[PSFramework.Utility.TypeTransformationAttribute([string])]
 		[DomainManagement.TriBool]
 		$Present = 'true',
@@ -160,23 +190,26 @@
 	process {
 		
 		$userHash = @{
-			PSTypeName           = 'DomainManagement.User'
-			SamAccountName       = $SamAccountName
-			Name                 = $Name
-			GivenName            = $GivenName
-			Surname              = $Surname
-			Description          = $null
-			PasswordNeverExpires = $PasswordNeverExpires.ToBool()
-			UserPrincipalName    = $UserPrincipalName
-			Path                 = $Path
-			Attributes           = $Attributes
-			AttributesResolved   = $AttributesResolved
-			AttributesIgnored    = $AttributesIgnored
-			Enabled              = $Enabled
-			Optional             = $Optional
-			OldNames             = $OldNames
-			Present              = $Present
-			ContextName          = $ContextName
+			PSTypeName              = 'DomainManagement.User'
+			SID                     = $Sid
+			SamAccountName          = $SamAccountName
+			Name                    = $Name
+			GivenName               = $GivenName
+			Surname                 = $Surname
+			Description             = $null
+			PasswordNeverExpires    = $PasswordNeverExpires.ToBool()
+			UserPrincipalName       = $UserPrincipalName
+			Path                    = $Path
+			Attributes              = $Attributes
+			AttributesResolved      = $AttributesResolved
+			AttributesIgnored       = $AttributesIgnored
+			Enabled                 = $Enabled
+			Optional                = $Optional
+			AcceptedNames           = $AcceptedNames
+			AcceptedSamAccountNames = $AcceptedSamAccountNames
+			OldNames                = $OldNames
+			Present                 = $Present
+			ContextName             = $ContextName
 		}
 		if ($Description) {
 			$userHash['Description'] = $Description
