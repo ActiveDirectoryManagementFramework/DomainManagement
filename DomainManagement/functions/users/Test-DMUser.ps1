@@ -51,7 +51,7 @@
 			}
 
 			#region Resolve ADObject
-			$propertiesNeeded = @('Description', 'PasswordNeverExpires', 'isCriticalSystemObject')
+			$propertiesNeeded = @('Description', 'PasswordNeverExpires', 'isCriticalSystemObject', 'ObjectGUID')
 			if ($userDefinition.Attributes) { $propertiesNeeded += $userDefinition.Attributes.Keys }
 			if ($userDefinition.AttributesResolved) { $propertiesNeeded += $userDefinition.AttributesResolved.Keys }
 
@@ -73,6 +73,7 @@
 					}
 				}
 			}
+			if ($adObject) { $adObject = $adObject | Sort-Object ObjectGUID -Unique }
 			#endregion Resolve ADObject
 
 			#region Existence Considerations

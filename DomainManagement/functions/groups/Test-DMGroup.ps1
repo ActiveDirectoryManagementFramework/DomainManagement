@@ -50,7 +50,7 @@
 			}
 
 			#region Resolve ADObject
-			$propertiesNeeded = @('Description', 'isCriticalSystemObject')
+			$propertiesNeeded = @('Description', 'isCriticalSystemObject', 'ObjectGUID')
 			if ($groupDefinition.Attributes) { $propertiesNeeded += $groupDefinition.Attributes.Keys }
 			if ($groupDefinition.AttributesResolved) { $propertiesNeeded += $groupDefinition.AttributesResolved.Keys }
 
@@ -72,6 +72,7 @@
 					}
 				}
 			}
+			if ($adObject) { $adObject = $adObject | Sort-Object ObjectGUID -Unique }
 			#endregion Resolve ADObject
 
 			#region Existence Considerations
