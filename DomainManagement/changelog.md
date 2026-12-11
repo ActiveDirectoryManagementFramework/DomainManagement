@@ -1,5 +1,39 @@
 ﻿# Changelog
 
+## 1.10.306 (2026-12-11)
+
+- Upd: Groups - now supports `SID` to allow specifying a group by SID (intended for the default, builtin groups)
+- Upd: Groups - now supports `AcceptedNames` to allow different names for a group, without ignoring name entirely
+- Upd: Groups - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a group, without ignoring SamAccountName entirely
+- Upd: OrganizationalUnits - now supports `AcceptedNames` to allow different names for an OU, without ignoring name entirely
+- Upd: ServiceAccounts - now supports `AcceptedNames` to allow different names for a gMSA, without ignoring name entirely
+- Upd: ServiceAccounts - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a gMSA, without ignoring SamAccountName entirely
+- Upd: ServiceAccounts - now supports `SamAccountName` to allow differentiating between name and SamAccountName
+- Upd: ServiceAccounts - will report `MultipleOldGMSA` when more than one old/acceptable GMSA exist, rather than just renaming the first find
+- Upd: ServiceAccounts - consolidated `Rename` and `RenameSam` into a single finding, in line with other component's behavior.
+- Upd: Users - now supports `SID` to allow specifying a user by SID (intended for the default, builtin users)
+- Upd: Users - now supports `AcceptedNames` to allow different names for a user, without ignoring name entirely
+- Upd: Users - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a user, without ignoring SamAccountName entirely
+- Upd: Users - Test result for updating properties renamed from `Changed` to `Update`, bringing it into compliance with regular results
+- Upd: Users - "Delete" test results will now use the SamAccountName of the name
+- Upd: Users - "Update" and "Rename" test results will now use the SamAccountName of the AD Object, rather than the configured SamAccountName.
+- Fix: Groups - will ignore groups to delete based on name, rather than SamAccountName, for groups already slated for renaming
+- Fix: Groups - name discrepancies will never be part of update and instead be rolled into renames
+- Fix: Groups - `AttributesIgnored` does not apply to Name or SamAccountName
+- Fix: Groups - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: OrganizationalUnits - `OldNames` would generateexpect full DNs, but not support different paths, potentially leading to failed renames
+- Fix: OrganizationalUnits - `AttributesIgnored` does not apply to Name
+- Fix: OrganizationalUnits - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: OrganizationalUnits - Bad sorting order of changes leads to potentially trying to delete a parent before a child, failing and requiring multiple invocations.
+- Fix: OrganizationalUnits - Update message would not include the properties updated
+- Fix: ServiceAccounts - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: ServiceAccounts - `AttributesIgnored` does not apply to Name, SamAccountName, or KerberosEncryptionType
+- Fix: Users - will attempt to delete users it is also trying to rename in some cases.
+- Fix: Users - name discrepancies will never be part of update and instead be rolled into renames
+- Fix: Users - `AttributesIgnored` does not apply to Name or SamAccountName
+- Fix: Users - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: Users - when creating a user with a Name different from its SamAccountName, it ignores the custom name and uses SamAccountName as Name.
+
 ## 1.10.275 (2026-12-04)
 
 - Upd: Service Accounts - now supports `AttributesResolved` to support string resolution in custom attributes

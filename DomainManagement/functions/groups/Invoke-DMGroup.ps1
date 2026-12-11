@@ -98,9 +98,15 @@
 				}
 				'Rename' {
 					Invoke-PSFProtectedCommand -ActionString 'Invoke-DMGroup.Group.Rename' -ActionStringValues (Resolve-String -Text $testItem.Configuration.Name) -Target $testItem -ScriptBlock {
-						Set-ADGroup @parameters -Identity $testItem.ADObject.ObjectGUID -SamAccountName (Resolve-String -Text $testItem.Configuration.SamAccountName) -ErrorAction Stop -Confirm:$false
-						if ((Resolve-String -Text $testItem.Configuration.Name) -cne $testItem.ADObject.Name) {
-							Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName (Resolve-String -Text $testItem.Configuration.Name) -ErrorAction Stop -Confirm:$false
+						foreach ($change in $testItem.Changed) {
+							switch ($change.Property) {
+								Name {
+									Rename-ADObject @parameters -Identity $testItem.ADObject.ObjectGUID -NewName $change.New -ErrorAction Stop -Confirm:$false
+								}
+								SamAccountName {
+									Set-ADGroup @parameters -Identity $testItem.ADObject.ObjectGUID -SamAccountName $change.New -ErrorAction Stop -Confirm:$false
+								}
+							}
 						}
 					} -EnableException $EnableException -PSCmdlet $PSCmdlet -Continue
 				}

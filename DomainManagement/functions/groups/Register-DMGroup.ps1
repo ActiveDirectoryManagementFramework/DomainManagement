@@ -6,6 +6,12 @@
 	.DESCRIPTION
 		Registers an active directory group.
 		This group will be maintained as configured during Invoke-DMGroup.
+
+	.PARAMETER Sid
+		The SecurityIdentifier of the group.
+		Overrides searching the matching AD object by SamAccountName.
+		Use for searching for builtin / default groups.
+		Subject to string insertion.
 	
 	.PARAMETER Name
 		The name of the group.
@@ -14,6 +20,7 @@
 	.PARAMETER SamAccountName
 		The SamAccountName of the group.
 		Defaults to the Name if not otherwise specified.
+		Subject to string insertion.
 	
 	.PARAMETER Path
 		Path (distinguishedName) of the OU to place the group in.
@@ -45,9 +52,21 @@
 		Attributes that new objects may be deployed with (if specified), but that will not be tested for on existing objects.
 
 	.PARAMETER OldNames
-		Previous names the group used to have.
+		Previous Sam Account Names the group used to have.
 		By specifying this name, groups will be renamed if still using an old name.
-		Conflicts may require resolving.
+		Conflicts may require manual resolving.
+
+	.PARAMETER AcceptedNames
+		Alternative, acceptable names.
+		Use to prevent renaming the group only in case the name is among this list (or the configured main name).
+		For example, when supporting localized names.
+		Subject to string insertion.
+
+	.PARAMETER AcceptedSamAccountNames
+		Alternative, acceptable SamAccountNames.
+		Use to prevent renaming the group only in case the SamAccountName is among this list (or the configured main SamAccountName).
+		For example, when supporting localized SamAccountNames.
+		Subject to string insertion.
 	
 	.PARAMETER Present
 		Whether the group should exist.
@@ -70,6 +89,10 @@
 	
 	[CmdletBinding()]
 	param (
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string]
+		$Sid,
+
 		[Parameter(Mandatory = $true, ValueFromPipelineByPropertyName = $true)]
 		[string]
 		$Name,
@@ -111,11 +134,20 @@
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[string[]]
 		$OldNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedSamAccountNames = @(),
 
 		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[bool]
 		$Present = $true,
-
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[bool]
 		$Optional,
 
@@ -125,20 +157,23 @@
 	
 	process {
 		$script:groups[$Name] = [PSCustomObject]@{
-			PSTypeName         = 'DomainManagement.Group'
-			Name               = $Name
-			SamAccountName     = $(if ($SamAccountName) { $SamAccountName } else { $Name })
-			Path               = $Path
-			Description        = $Description
-			Scope              = $Scope
-			Category           = $Category
-			Attributes         = $Attributes
-			AttributesResolved = $AttributesResolved
-			AttributesIgnored  = $AttributesIgnored
-			OldNames           = $OldNames
-			Present            = $Present
-			Optional           = $Optional
-			ContextName        = $ContextName
+			PSTypeName              = 'DomainManagement.Group'
+			SID                     = $Sid
+			Name                    = $Name
+			SamAccountName          = $(if ($SamAccountName) { $SamAccountName } else { $Name })
+			Path                    = $Path
+			Description             = $Description
+			Scope                   = $Scope
+			Category                = $Category
+			Attributes              = $Attributes
+			AttributesResolved      = $AttributesResolved
+			AttributesIgnored       = $AttributesIgnored
+			OldNames                = $OldNames
+			AcceptedNames           = $AcceptedNames
+			AcceptedSamAccountNames = $AcceptedSamAccountNames
+			Present                 = $Present
+			Optional                = $Optional
+			ContextName             = $ContextName
 		}
 	}
 }
