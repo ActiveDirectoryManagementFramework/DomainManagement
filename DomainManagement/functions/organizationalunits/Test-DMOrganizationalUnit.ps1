@@ -83,7 +83,6 @@
 
 			#region Existence Considerations
 			if (-not $adObject) {
-				# 'Present' is an Enum, can be 'Undefined', which should not create a Create
 				if ($ouDefinition.Present -and -not $ouDefinition.Optional) {
 					New-TestResult @resultDefaults -Type Create
 				}
