@@ -18,6 +18,7 @@
 
 			Tests whether the configured OrganizationalUnits' state matches the current domain OrganizationalUnit setup.
 	#>
+	[Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSAvoidUsingEmptyCatchBlock", "")]
 	[CmdletBinding()]
 	param (
 		[PSFComputer]

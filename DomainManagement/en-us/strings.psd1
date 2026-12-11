@@ -147,7 +147,6 @@
 	'Invoke-DMUser.User.Rename'                                         = 'Renaming active directory user to {0}' # (Resolve-String -Text $testItem.Configuration.SamAccountName)
 	'Invoke-DMUser.User.Update'                                         = 'Updating {0} on active directory user' # ($changes.Keys -join ", ")
 	'Invoke-DMUser.User.Update.EnableDisable'                           = 'Changing user enabled state to: {0}' # $testItem.Configuration.Enabled
-	'Invoke-DMUser.User.Update.Name'                                    = 'Renaming user to {0}' # (Resolve-String -Text $testItem.Configuration.Name)
 	'Invoke-DMUser.User.Update.OUExistsNot'                             = 'Cannot move active directory group {0} - user does not exist: {1}' # $testItem.Identity, $targetOU
 	'Invoke-DMUser.User.Update.PasswordNeverExpires'                    = 'Changing user password non-expiration to: {0}' # $testItem.Configuration.PasswordNeverExpires
 	

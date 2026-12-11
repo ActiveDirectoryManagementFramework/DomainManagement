@@ -18,6 +18,7 @@
 	
 		Tests whether the service accounts in the contoso.com domain are compliant with the desired state.
 #>
+	[Diagnostics.CodeAnalysis.SuppressMessageAttribute("PSAvoidUsingEmptyCatchBlock", "")]
 	[CmdletBinding()]
 	param (
 		[PSFComputer]
