@@ -43,6 +43,11 @@
 		Previous names the OU had.
 		During invocation, if it is not found but an OU in the same path with a listed old name IS, it will be renamed.
 		Subject to string insertion.
+
+	.PARAMETER AcceptedNames
+		Alternative, acceptable names.
+		Use to prevent renaming the OU only in case the name is among this list (or the configured main name).
+		Subject to string insertion.
 	
 	.PARAMETER Present
 		Whether the OU should be present.
@@ -91,12 +96,18 @@
 		[string[]]
 		$AttributesIgnored,
 
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[string[]]
 		$OldNames = @(),
+		
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
+		[string[]]
+		$AcceptedNames = @(),
 
+		[Parameter(ValueFromPipelineByPropertyName = $true)]
 		[bool]
 		$Present = $true,
-		
+
 		[string]
 		$ContextName = '<Undefined>'
 	)
@@ -115,6 +126,7 @@
 			AttributesResolved = $AttributesResolved | ConvertTo-PSFHashtable
 			AttributesIgnored  = $AttributesIgnored
 			OldNames           = $OldNames
+			AcceptedNames = $AcceptedNames
 			Present            = $Present
 			ContextName        = $ContextName
 		}

@@ -5,6 +5,7 @@
 - Upd: Groups - now supports `SID` to allow specifying a group by SID (intended for the default, builtin groups)
 - Upd: Groups - now supports `AcceptedNames` to allow different names for a group, without ignoring name entirely
 - Upd: Groups - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a group, without ignoring SamAccountName entirely
+- Upd: OrganizationalUnits - now supports `AcceptedNames` to allow different names for an OU, without ignoring name entirely
 - Upd: Users - now supports `SID` to allow specifying a user by SID (intended for the default, builtin users)
 - Upd: Users - now supports `AcceptedNames` to allow different names for a user, without ignoring name entirely
 - Upd: Users - now supports `AcceptedSamAccountNames` to allow different SamAccountNames for a user, without ignoring SamAccountName entirely
@@ -15,6 +16,11 @@
 - Fix: Groups - name discrepancies will never be part of update and instead be rolled into renames
 - Fix: Groups - `AttributesIgnored` does not apply to Name or SamAccountName
 - Fix: Groups - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: OrganizationalUnits - `OldNames` would generateexpect full DNs, but not support different paths, potentially leading to failed renames
+- Fix: OrganizationalUnits - `AttributesIgnored` does not apply to Name
+- Fix: OrganizationalUnits - `Present = $false` tries to delete critical system objects (and fails)
+- Fix: OrganizationalUnits - Bad sorting order of changes leads to potentially trying to delete a parent before a child, failing and requiring multiple invocations.
+- Fix: OrganizationalUnits - Update message would not include the properties updated
 - Fix: Users - will attempt to delete users it is also trying to rename in some cases.
 - Fix: Users - name discrepancies will never be part of update and instead be rolled into renames
 - Fix: Users - `AttributesIgnored` does not apply to Name or SamAccountName
